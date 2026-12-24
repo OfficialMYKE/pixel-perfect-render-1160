@@ -1,4 +1,4 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, Outlet, useRouterState } from "@tanstack/react-router";
 import SiteChrome from "@/components/ui/site-chrome";
 import ProductCard from "@/components/ui/product-card";
 import Recommendations from "@/components/ui/recommendations";
@@ -17,7 +17,23 @@ export const Route = createFileRoute("/shop/$category")({
     }
   },
   head: ({ params }) => ({
-    meta: [{ title: `${getCategoryLabel(params.category, "en")} — Authentic Vintage Store` }],
+    meta: [
+      { title: `${getCategoryLabel(params.category, "en")} — Authentic Vintage Store` },
+      {
+        name: "description",
+        content: `Explore ${getCategoryLabel(params.category, "en")} vintage clothing, prices and available sizes.`,
+      },
+      {
+        property: "og:title",
+        content: `${getCategoryLabel(params.category, "en")} — Authentic Vintage Store`,
+      },
+      {
+        property: "og:description",
+        content: `Explore ${getCategoryLabel(params.category, "en")} vintage clothing, prices and available sizes.`,
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
   }),
   component: CategoryPage,
 });
@@ -28,6 +44,10 @@ function CategoryPage() {
   const items = getByCategory(category);
   const title = getCategoryLabel(category, lang);
   const subs = getSubsForCategory(category);
+  const childActive = useRouterState({
+    select: (state) => state.matches.at(-1)?.routeId === "/shop/$category/$sub",
+  });
+  if (childActive) return <Outlet />;
 
   return (
     <SiteChrome>

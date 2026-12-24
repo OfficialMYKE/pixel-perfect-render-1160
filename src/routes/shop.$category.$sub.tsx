@@ -15,7 +15,23 @@ export const Route = createFileRoute("/shop/$category/$sub")({
     if (!valid) throw notFound();
   },
   head: ({ params }) => ({
-    meta: [{ title: `${getSubLabel(params.category, params.sub, "en")} — Authentic Vintage Store` }],
+    meta: [
+      { title: `${getSubLabel(params.category, params.sub, "en")} — Authentic Vintage Store` },
+      {
+        name: "description",
+        content: `Browse ${getSubLabel(params.category, params.sub, "en")} in the ${getCategoryLabel(params.category, "en")} vintage archive.`,
+      },
+      {
+        property: "og:title",
+        content: `${getSubLabel(params.category, params.sub, "en")} — Authentic Vintage Store`,
+      },
+      {
+        property: "og:description",
+        content: `Browse ${getSubLabel(params.category, params.sub, "en")} in the ${getCategoryLabel(params.category, "en")} vintage archive.`,
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
   }),
   component: SubCategoryPage,
 });

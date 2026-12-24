@@ -5,11 +5,20 @@ import { useLanguage } from "@/lib/i18n";
 export const Route = createFileRoute("/help")({
   head: () => ({
     meta: [
-      { title: "Help — Authentic Vintage Store" },
+      { title: "Help \u2014 Authentic Vintage Store" },
       {
         name: "description",
-        content: "FAQ, shipping, returns, size guide and contact — Authentic Vintage Store customer help.",
+        content:
+          "FAQ, shipping, returns, size guide and contact \u2014 Authentic Vintage Store customer help.",
       },
+      { property: "og:title", content: "Help \u2014 Authentic Vintage Store" },
+      {
+        property: "og:description",
+        content:
+          "FAQ, shipping, returns, size guide and contact \u2014 Authentic Vintage Store customer help.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: HelpPage,

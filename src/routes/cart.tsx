@@ -5,7 +5,20 @@ import { useLanguage } from "@/lib/i18n";
 
 export const Route = createFileRoute("/cart")({
   head: () => ({
-    meta: [{ title: "Cart — Authentic Vintage Store" }, { name: "description", content: "Your Authentic Vintage Store cart." }],
+    meta: [
+      { title: "Cart \u2014 Authentic Vintage Store" },
+      {
+        name: "description",
+        content: "Review your selected vintage garments, sizes and order subtotal.",
+      },
+      { property: "og:title", content: "Cart \u2014 Authentic Vintage Store" },
+      {
+        property: "og:description",
+        content: "Review your selected vintage garments, sizes and order subtotal.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
   }),
   component: CartPage,
 });

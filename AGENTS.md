@@ -1,4 +1,5 @@
 <!-- LOVABLE:BEGIN -->
+
 > [!IMPORTANT]
 > This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
 > published git history — force pushing, or rebasing/amending/squashing commits
@@ -27,7 +28,12 @@ use the editor.
   `LOVABLE_API_KEY`. When Lovable does not provide one, users can bring their
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
+
 <!-- LOVABLE:END -->
 
 - Keep the interactive garment rail in its own UI module and compose its translated archive content separately, so animation logic stays independent of store copy.
 - The home hero hides its built-in nav; the site header (announcement bar + navbar) is sticky on every page and the hero sizes to the space below it via --site-header-h. Why: navbars must always be visible.
+
+- Keep shop search, brand and sort matching in `src/lib/shop-filter.ts`; shared pure rules prevent search handoff from losing its filters.
+- Render an Outlet when category subroutes are active; otherwise parent catalog screens mask garment-type results.
+- Keep editorial authentication forms scrollable and their media sticky independently; short screens must not clip form controls.

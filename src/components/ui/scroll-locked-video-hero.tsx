@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
@@ -26,18 +27,12 @@ import streetwearOne from "@/assets/vintage-streetwear-01.jpg";
 import streetwearTwo from "@/assets/vintage-streetwear-02.jpg";
 import streetwearThree from "@/assets/vintage-streetwear-03.jpg";
 import streetwearFour from "@/assets/vintage-streetwear-04.jpg";
-import archiveJacket from "@/assets/archive-jacket.jpg";
-import archiveStore from "@/assets/archive-store-interior.jpg";
-import archiveSweatshirt from "@/assets/archive-sweatshirt.jpg";
 import vintageStore from "@/assets/vintage-store.jpg";
 
 export interface MetroHeroProps {
   videoSrc?: string;
   className?: string;
 }
-
-const DEFAULT_VIDEO =
-  "https://cdn.21st.dev/assets/mirror/21/21a77eac28eacbb7e142016eefeaa0b4a766619e51113629a3bc6df6af066c0f.mp4";
 
 const LOOKBOOK = [
   { src: streetwearOne, alt: "Vintage varsity jacket and loose denim on a New York street" },
@@ -66,18 +61,8 @@ const TRUST_ITEMS = [
   { icon: Globe, key: "worldwide" },
 ] as const;
 
-function clamp(v: number, min: number, max: number) {
-  return Math.min(max, Math.max(min, v));
-}
-
-export default function MetroHero({ videoSrc = DEFAULT_VIDEO, className }: MetroHeroProps) {
+export default function MetroHero({ className }: MetroHeroProps) {
   const { t, lang } = useLanguage();
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const textARef = useRef<HTMLDivElement>(null);
-  const textBRef = useRef<HTMLDivElement>(null);
-  const progressBarRef = useRef<HTMLDivElement>(null);
-  const announcementRef = useRef<HTMLDivElement>(null);
-  const heroRef = useRef<HTMLElement>(null);
   const headerRef = useRef<HTMLElement>(null);
 
   // Expose the always-visible header height so the hero fills only the space below it.
@@ -91,10 +76,6 @@ export default function MetroHero({ videoSrc = DEFAULT_VIDEO, className }: Metro
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const [ready, setReady] = useState(false);
-  const [poster, setPoster] = useState<string | null>(null);
-  const transitioned = useRef(false);
-
   const featured = getFeatured(8);
 
   const newArrivalsRef = useRef<HTMLDivElement>(null);
@@ -106,140 +87,6 @@ export default function MetroHero({ videoSrc = DEFAULT_VIDEO, className }: Metro
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
     });
   };
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-
-    // Keep the streetwear photo visible if the video takes too long to load.
-    const fallbackTimer = setTimeout(() => {
-      setReady(false);
-    }, 8000);
-
-    const extractFrame = () => {
-      try {
-        const canvas = document.createElement("canvas");
-        canvas.width = video.videoWidth || 1920;
-        canvas.height = video.videoHeight || 1080;
-        const ctx = canvas.getContext("2d");
-        if (ctx) {
-          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-          setPoster(canvas.toDataURL("image/jpeg", 0.6));
-        }
-      } catch {
-        // canvas tainted or error — ignore
-      }
-    };
-
-    const onLoaded = () => {
-      clearTimeout(fallbackTimer);
-      video.currentTime = 0;
-      setReady(true);
-      video.play().catch(() => undefined);
-      // Capture first frame as fallback after a short delay
-      setTimeout(extractFrame, 200);
-    };
-
-    const onError = () => {
-      clearTimeout(fallbackTimer);
-      setReady(false); // keep the streetwear photo visible if the video fails
-    };
-
-    video.addEventListener("loadeddata", onLoaded);
-    video.addEventListener("error", onError);
-    if (video.readyState >= 2) onLoaded();
-
-    let frameId = 0;
-    let lastA = -1;
-    let lastB = -1;
-
-    const update = () => {
-      const dur = Number.isFinite(video.duration) ? video.duration : 0;
-      const t = video.currentTime;
-      const p = dur > 0 ? clamp(t / dur, 0, 1) : 0;
-
-      // Text A: visible 0→35%, fades out 30→45%
-      if (textARef.current) {
-        const a = Math.round((1 - clamp((p - 0.3) / 0.15, 0, 1)) * 100) / 100;
-        if (a !== lastA) {
-          lastA = a;
-          textARef.current.style.opacity = String(a);
-          textARef.current.style.transform = `translateY(${(1 - a) * -16}px)`;
-        }
-      }
-
-      // Text B: fades in 50→65%, stays
-      if (textBRef.current) {
-        const b = Math.round(clamp((p - 0.5) / 0.15, 0, 1) * 100) / 100;
-        if (b !== lastB) {
-          lastB = b;
-          textBRef.current.style.opacity = String(b);
-          textBRef.current.style.transform = `translateY(${(1 - b) * 14}px)`;
-        }
-      }
-
-      // Progress bar
-      if (progressBarRef.current) {
-        progressBarRef.current.style.transform = `scaleX(${p})`;
-      }
-
-      // Auto-transition at 80% — before video pauses
-      if (p >= 0.8 && !transitioned.current) {
-        transitioned.current = true;
-        if (heroRef.current) {
-          heroRef.current.style.transition = "opacity 2.4s ease-in-out";
-          heroRef.current.style.opacity = "0";
-        }
-        setTimeout(() => {
-          announcementRef.current?.scrollIntoView({ behavior: "smooth" });
-        }, 1600);
-        setTimeout(() => {
-          if (heroRef.current) {
-            heroRef.current.style.height = "0";
-            heroRef.current.style.minHeight = "0";
-            heroRef.current.style.overflow = "hidden";
-          }
-          window.dispatchEvent(new Event("hero-collapsed"));
-        }, 3200);
-      }
-
-      frameId = requestAnimationFrame(update);
-    };
-
-    frameId = requestAnimationFrame(update);
-
-    // Scroll listener — pause video and collapse hero on scroll down
-    let scrollTriggered = false;
-    const onScroll = () => {
-      if (scrollTriggered) return;
-      if (window.scrollY > 50) {
-        scrollTriggered = true;
-        video.pause();
-        if (heroRef.current) {
-          heroRef.current.style.transition = "opacity 0.6s ease-out, height 0.6s ease-out";
-          heroRef.current.style.opacity = "0";
-          setTimeout(() => {
-            if (heroRef.current) {
-              heroRef.current.style.height = "0";
-              heroRef.current.style.minHeight = "0";
-              heroRef.current.style.overflow = "hidden";
-            }
-            window.dispatchEvent(new Event("hero-collapsed"));
-          }, 600);
-        }
-      }
-    };
-
-    window.addEventListener("scroll", onScroll, { passive: true });
-
-    return () => {
-      clearTimeout(fallbackTimer);
-      video.removeEventListener("loadeddata", onLoaded);
-      video.removeEventListener("error", onError);
-      cancelAnimationFrame(frameId);
-      window.removeEventListener("scroll", onScroll);
-    };
-  }, []);
 
   const es = lang === "es";
 
@@ -257,20 +104,23 @@ export default function MetroHero({ videoSrc = DEFAULT_VIDEO, className }: Metro
       </a>
 
       <header ref={headerRef} className="site-header">
-        <div ref={announcementRef}>
-          <AnnouncementBar />
-        </div>
+        <AnnouncementBar />
         <VintageNavbar />
       </header>
 
       <HelixRibbonHero
         showNav={false}
+        screens={2}
         height="calc(100svh - var(--site-header-h, 0px))"
         {...(className ? { className } : {})}
         greeting="Authentic"
         name="Vintage Store"
         portrait={modelBomber}
-        portraitAlt={es ? "Modelo con chaqueta bomber de cuero vintage en Nueva York" : "Model in a vintage leather bomber jacket in New York"}
+        portraitAlt={
+          es
+            ? "Modelo con chaqueta bomber de cuero vintage en Nueva York"
+            : "Model in a vintage leather bomber jacket in New York"
+        }
         projects={HELIX_PROJECTS}
         links={[
           { label: es ? "Tienda" : "Shop", href: "/shop" },
@@ -279,10 +129,16 @@ export default function MetroHero({ videoSrc = DEFAULT_VIDEO, className }: Metro
           { label: es ? "Nosotros" : "About", href: "/about" },
         ]}
         cta={{ label: es ? "Comprar ahora" : "Shop now", href: "/shop" }}
-        count={es ? "( Hoy está aquí. Mañana, en el armario de otro )" : "( Here today. In someone else's closet tomorrow )"}
-        bio={es
-          ? "Streetwear vintage auténtico, seleccionado a mano en Nueva York. Cada pieza es única, restaurada y lista para usar."
-          : "Authentic vintage streetwear, hand-picked in New York. Every piece is one of one, restored and ready to wear."}
+        count={
+          es
+            ? "( Hoy está aquí. Mañana, en el armario de otro )"
+            : "( Here today. In someone else's closet tomorrow )"
+        }
+        bio={
+          es
+            ? "Streetwear vintage auténtico, seleccionado a mano en Nueva York. Cada pieza es única, restaurada y lista para usar."
+            : "Authentic vintage streetwear, hand-picked in New York. Every piece is one of one, restored and ready to wear."
+        }
         scrollHint={es ? "Desliza" : "Scroll"}
         background="var(--vintage-ink)"
         foreground="var(--vintage-paper)"
@@ -290,6 +146,13 @@ export default function MetroHero({ videoSrc = DEFAULT_VIDEO, className }: Metro
       />
 
       <main id="main-content">
+        <div className="home-quick-access">
+          <Link to="/shop" className="btn btn--primary">
+            {es ? "Explorar el archivo" : "Shop the archive"}{" "}
+            <ArrowUpRight size={16} aria-hidden="true" />
+          </Link>
+          <a href="#new-arrivals-title">{es ? "Nuevos ingresos" : "New arrivals"} ↓</a>
+        </div>
         {/* Lookbook */}
         <section className="vintage-lookbook" aria-labelledby="lookbook-title">
           <div className="vintage-lookbook__copy">
@@ -314,7 +177,11 @@ export default function MetroHero({ videoSrc = DEFAULT_VIDEO, className }: Metro
           >
             <div className="vintage-lookbook__track">
               {[...LOOKBOOK, ...LOOKBOOK].map((image, index) => (
-                <figure key={`${image.src}-${index}`}>
+                <figure
+                  key={`${image.src}-${index}`}
+                  className={index >= LOOKBOOK.length ? "lookbook-copy" : undefined}
+                  aria-hidden={index >= LOOKBOOK.length ? true : undefined}
+                >
                   <img
                     src={image.src}
                     alt={index < LOOKBOOK.length ? image.alt : ""}
@@ -355,22 +222,26 @@ export default function MetroHero({ videoSrc = DEFAULT_VIDEO, className }: Metro
               </h2>
             </div>
             <div className="home-section__actions">
-              <button
+              <Button
+                variant="editorial"
+                size="editorial"
                 type="button"
                 className="new-arrivals__arrow"
                 aria-label={es ? "Prendas anteriores" : "Previous items"}
                 onClick={() => scrollNewArrivals(-1)}
               >
                 <ArrowLeft aria-hidden="true" size={18} />
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="editorial"
+                size="editorial"
                 type="button"
                 className="new-arrivals__arrow"
                 aria-label={es ? "Prendas siguientes" : "Next items"}
                 onClick={() => scrollNewArrivals(1)}
               >
                 <ArrowRight aria-hidden="true" size={18} />
-              </button>
+              </Button>
               <Link
                 to="/shop/$category"
                 params={{ category: "nuevos" }}
@@ -480,7 +351,9 @@ export default function MetroHero({ videoSrc = DEFAULT_VIDEO, className }: Metro
             <img
               src={vintageStore}
               alt={
-                es ? "Showroom Authentic Vintage Store en Nolita, Nueva York" : "Authentic Vintage Store showroom in Nolita, New York"
+                es
+                  ? "Showroom Authentic Vintage Store en Nolita, Nueva York"
+                  : "Authentic Vintage Store showroom in Nolita, New York"
               }
               loading="lazy"
               width={1200}
@@ -528,7 +401,6 @@ export default function MetroHero({ videoSrc = DEFAULT_VIDEO, className }: Metro
             ))}
           </ul>
         </div>
-
       </main>
 
       <Footer />

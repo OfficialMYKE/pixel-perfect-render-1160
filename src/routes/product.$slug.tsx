@@ -1,5 +1,6 @@
+import { Button } from "@/components/ui/button";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import SiteChrome from "@/components/ui/site-chrome";
 import ProductCard from "@/components/ui/product-card";
 import { getProduct, getRelated } from "@/lib/products";
@@ -15,7 +16,23 @@ export const Route = createFileRoute("/product/$slug")({
     const product = getProduct(params.slug);
     return {
       meta: [
-        { title: product ? `${product.name.en} — Authentic Vintage Store` : "Authentic Vintage Store" },
+        {
+          property: "og:title",
+          content: product
+            ? `${product.name.en} — Authentic Vintage Store`
+            : "Authentic Vintage Store",
+        },
+        {
+          property: "og:description",
+          content: product?.description.en ?? "Vintage streetwear archive.",
+        },
+        { property: "og:type", content: "product" },
+        { name: "twitter:card", content: "summary_large_image" },
+        {
+          title: product
+            ? `${product.name.en} — Authentic Vintage Store`
+            : "Authentic Vintage Store",
+        },
         product
           ? { name: "description", content: product.description.en }
           : { name: "description", content: "Authentic Vintage Store vintage streetwear." },
@@ -29,13 +46,22 @@ function ProductPage() {
   const { slug } = Route.useParams();
   const { lang } = useLanguage();
   const { add } = useCart();
-  const product = getProduct(slug)!;
+  const product = getProduct(slug);
+  const addedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const [imageIdx, setImageIdx] = useState(0);
   const [size, setSize] = useState<string | null>(null);
   const [added, setAdded] = useState(false);
   const [error, setError] = useState(false);
 
+  useEffect(() => {
+    setImageIdx(0);
+    setSize(null);
+    setAdded(false);
+    setError(false);
+    return () => clearTimeout(addedTimer.current);
+  }, [slug]);
+  if (!product) throw notFound();
   const related = getRelated(product, 4);
   const needsSize = product.sizes.length > 1;
 
@@ -47,7 +73,8 @@ function ProductPage() {
     add(product.slug, size ?? product.sizes[0] ?? "M");
     setError(false);
     setAdded(true);
-    window.setTimeout(() => setAdded(false), 2000);
+    clearTimeout(addedTimer.current);
+    addedTimer.current = setTimeout(() => setAdded(false), 2000);
   };
 
   return (
@@ -71,7 +98,7 @@ function ProductPage() {
           <div className="pdp__gallery">
             <div className="pdp__main-img">
               <img
-                src={product.images[imageIdx]}
+                src={product.images[imageIdx] ?? product.images[0]}
                 alt={product.name[lang]}
                 width={768}
                 height={1024}
@@ -84,17 +111,23 @@ function ProductPage() {
               )}
             </div>
             {product.images.length > 1 && (
-              <div className="pdp__thumbs" role="group" aria-label="Product images">
+              <div
+                className="pdp__thumbs"
+                role="group"
+                aria-label={lang === "es" ? "Imágenes de la prenda" : "Product images"}
+              >
                 {product.images.map((img, i) => (
-                  <button
+                  <Button
+                    variant="editorial"
+                    size="editorial"
                     key={i}
                     className={`pdp__thumb ${imageIdx === i ? "is-active" : ""}`}
                     onClick={() => setImageIdx(i)}
-                    aria-label={`Image ${i + 1}`}
+                    aria-label={`${lang === "es" ? "Imagen" : "Image"} ${i + 1}`}
                     aria-pressed={imageIdx === i}
                   >
                     <img src={img} alt="" width={96} height={128} />
-                  </button>
+                  </Button>
                 ))}
               </div>
             )}
@@ -128,7 +161,9 @@ function ProductPage() {
               </p>
               <div className="pdp__size-list" role="group" aria-labelledby="size-label">
                 {product.sizes.map((s) => (
-                  <button
+                  <Button
+                    variant="editorial"
+                    size="editorial"
                     key={s}
                     className={`size-btn ${size === s ? "is-active" : ""}`}
                     onClick={() => {
@@ -138,7 +173,7 @@ function ProductPage() {
                     aria-pressed={size === s}
                   >
                     {s}
-                  </button>
+                  </Button>
                 ))}
               </div>
               {error && (
@@ -148,7 +183,12 @@ function ProductPage() {
               )}
             </div>
 
-            <button className="btn btn--primary pdp__add" onClick={handleAdd}>
+            <Button
+              variant="editorial"
+              size="editorial"
+              className="btn btn--primary pdp__add"
+              onClick={handleAdd}
+            >
               {added
                 ? lang === "es"
                   ? "Añadido ✓"
@@ -156,7 +196,7 @@ function ProductPage() {
                 : lang === "es"
                   ? "Añadir al carrito"
                   : "Add to cart"}
-            </button>
+            </Button>
 
             <ul className="pdp__notes">
               <li>

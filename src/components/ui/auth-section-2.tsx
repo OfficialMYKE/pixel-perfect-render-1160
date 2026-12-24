@@ -1,6 +1,5 @@
-"use client";
-
-import { useEffect, useState, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Eye, EyeOff } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import LegalPages from "@/components/ui/legal-pages";
@@ -48,10 +47,18 @@ const slides = [
   },
 ];
 
-const FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+const FONT = "Arial, Helvetica, sans-serif";
 
 export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "signup" }) {
   const { t, lang } = useLanguage();
+  const passwordId = useId();
+  const [status, setStatus] = useState("");
+  const unavailable = () =>
+    setStatus(
+      lang === "es"
+        ? "El acceso a cuentas todavía no está disponible. Puedes seguir explorando la tienda."
+        : "Account access is not available yet. You can continue browsing the store.",
+    );
   const [activeIndex, setActiveIndex] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -60,6 +67,7 @@ export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "
   const subtitle = isSignup ? t.signup.subtitle : t.login.subtitle;
 
   useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const interval = window.setInterval(() => {
       setActiveIndex((c) => (c + 1) % slides.length);
     }, 5000);
@@ -72,12 +80,12 @@ export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "
 
   return (
     <div
-      className="h-screen w-full overflow-hidden flex flex-col md:flex-row"
-      style={{ background: "#0a0a0a", color: "#f5f5f5", fontFamily: FONT }}
+      className="auth-live"
+      style={{ background: "var(--vintage-ink)", color: "var(--vintage-paper)", fontFamily: FONT }}
     >
       <LegalPages />
       {/* ── Left: Carousel ── */}
-      <div className="relative w-full md:w-1/2 h-full overflow-hidden hidden md:block">
+      <div className="auth-live__media">
         {slides.map((slide, i) => (
           <div
             key={i}
@@ -103,26 +111,31 @@ export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "
             <p
               className="line-clamp-3 h-[53px] flex-1 text-[11px] leading-[1.6]"
               style={{
-                color: "#e0e0e0",
+                color: "var(--vintage-paper)",
                 textShadow: "0 1px 6px rgba(0,0,0,0.9), 0 2px 12px rgba(0,0,0,0.6)",
               }}
             >
               {slides[activeIndex]?.caption[lang]}
             </p>
-            <button
+            <Button
+              variant="editorial"
+              size="editorial"
               className="grid size-8 shrink-0 place-items-center rounded-full transition-colors hover:bg-white/30"
-              style={{ background: "rgba(255,255,255,0.15)", color: "#f5f5f5" }}
+              style={{ background: "rgba(255,255,255,0.15)", color: "var(--vintage-paper)" }}
+              aria-label={lang === "es" ? "Siguiente foto" : "Next photo"}
               onClick={() => setActiveIndex((c) => (c + 1) % slides.length)}
             >
               <ArrowRight className="size-4" />
-            </button>
+            </Button>
           </div>
         </div>
 
         {/* Indicators */}
         <div className="absolute bottom-5 left-1/2 z-20 flex -translate-x-1/2 gap-2">
           {slides.map((_, i) => (
-            <button
+            <Button
+              variant="editorial"
+              size="editorial"
               key={i}
               type="button"
               onClick={() => setActiveIndex(i)}
@@ -132,34 +145,38 @@ export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "
                 width: activeIndex === i ? "32px" : "12px",
                 background: activeIndex === i ? "#fff" : "rgba(255,255,255,0.3)",
               }}
-              aria-label={`Slide ${i + 1}`}
+              aria-label={`${lang === "es" ? "Foto" : "Photo"} ${i + 1}`}
+              aria-pressed={activeIndex === i}
             />
           ))}
         </div>
       </div>
 
       {/* ── Right: Form ── */}
-      <div className="w-full md:w-1/2 h-full flex items-center justify-center overflow-hidden px-8 py-10 sm:px-12 md:p-12 lg:p-20">
+      <div className="auth-live__panel">
         <div className="mx-auto w-full max-w-[440px]">
           {/* Back */}
           <a
             href="/"
             className="mb-8 inline-flex items-center gap-2 text-xs uppercase tracking-widest hover:opacity-70 transition-opacity"
-            style={{ color: "#999" }}
+            style={{ color: "var(--vintage-fog)" }}
           >
             <ArrowLeft className="size-3.5" />
             {lang === "es" ? "Volver a la tienda" : "Back to store"}
           </a>
 
           {/* Eyebrow */}
-          <p className="mb-2 text-[10px] uppercase tracking-[0.12em]" style={{ color: "#777" }}>
+          <p
+            className="mb-2 text-[10px] uppercase tracking-[0.12em]"
+            style={{ color: "var(--vintage-fog)" }}
+          >
             {t.authPanel.eyebrow}
           </p>
 
           {/* Title */}
           <h1
             className="mb-4 text-[32px] leading-tight font-extrabold uppercase tracking-tight"
-            style={{ color: "#f5f5f5" }}
+            style={{ color: "var(--vintage-paper)" }}
           >
             {title}
           </h1>
@@ -167,30 +184,36 @@ export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "
           {/* Subtitle */}
           <p
             className="mb-6 text-[11px] uppercase tracking-[0.06em] leading-relaxed"
-            style={{ color: "#777" }}
+            style={{ color: "var(--vintage-fog)" }}
           >
             {subtitle}
           </p>
 
           {/* Social */}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <SocialBtn icon={<GoogleIcon />} label={t.login.google} />
-            <SocialBtn icon={<AppleIcon />} label={t.login.apple} />
+          <div className="auth-live__social">
+            <SocialBtn onClick={unavailable} icon={<GoogleIcon />} label={t.login.google} />
+            <SocialBtn onClick={unavailable} icon={<AppleIcon />} label={t.login.apple} />
           </div>
 
           {/* Divider */}
           <div className="my-5 flex items-center gap-4">
-            <div className="h-px flex-1" style={{ background: "#333" }} />
-            <span className="text-xs" style={{ color: "#666" }}>
+            <div className="h-px flex-1" style={{ background: "var(--vintage-line)" }} />
+            <span className="text-xs" style={{ color: "var(--vintage-line)" }}>
               {t.login.or}
             </span>
-            <div className="h-px flex-1" style={{ background: "#333" }} />
+            <div className="h-px flex-1" style={{ background: "var(--vintage-line)" }} />
           </div>
 
           {/* Form */}
-          <form className="space-y-3" onSubmit={(e) => e.preventDefault()}>
+          <form
+            className="space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              unavailable();
+            }}
+          >
             {isSignup && (
-              <div className="grid grid-cols-2 gap-4">
+              <div className="auth-live__names">
                 <Field label={t.signup.firstName} type="text" />
                 <Field label={t.signup.lastName} type="text" />
               </div>
@@ -201,25 +224,45 @@ export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "
             {/* Password with eye */}
             <div>
               <label
+                htmlFor={passwordId}
                 className="mb-1.5 block text-[11px] font-medium tracking-wide"
-                style={{ color: "#888" }}
+                style={{ color: "var(--vintage-fog)" }}
               >
                 {isSignup ? t.signup.password : t.login.password}
               </label>
               <div className="relative">
                 <input
+                  id={passwordId}
+                  required
+                  autoComplete={isSignup ? "new-password" : "current-password"}
                   type={showPassword ? "text" : "password"}
                   className="h-11 w-full rounded-lg border px-4 pr-11 text-sm outline-none transition-colors focus:border-[#666]"
-                  style={{ borderColor: "#333", background: "transparent", color: "#f5f5f5" }}
+                  style={{
+                    borderColor: "var(--vintage-line)",
+                    background: "transparent",
+                    color: "var(--vintage-paper)",
+                  }}
                 />
-                <button
+                <Button
+                  variant="editorial"
+                  size="editorial"
                   type="button"
                   className="absolute right-4 top-1/2 -translate-y-1/2 transition-colors hover:opacity-70"
-                  style={{ color: "#888" }}
+                  style={{ color: "var(--vintage-fog)" }}
+                  aria-label={
+                    lang === "es"
+                      ? showPassword
+                        ? "Ocultar contraseña"
+                        : "Mostrar contraseña"
+                      : showPassword
+                        ? "Hide password"
+                        : "Show password"
+                  }
+                  aria-pressed={showPassword}
                   onClick={() => setShowPassword(!showPassword)}
                 >
                   {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                </button>
+                </Button>
               </div>
             </div>
 
@@ -228,12 +271,15 @@ export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "
             )}
 
             {!isSignup && (
-              <div className="flex items-center justify-between text-xs" style={{ color: "#888" }}>
+              <div
+                className="flex items-center justify-between text-xs"
+                style={{ color: "var(--vintage-fog)" }}
+              >
                 <Check>{t.login.remember}</Check>
                 <a
                   href="/help#contact"
                   className="underline underline-offset-2 hover:opacity-80"
-                  style={{ color: "#f5f5f5" }}
+                  style={{ color: "var(--vintage-paper)" }}
                 >
                   {t.login.forgot}
                 </a>
@@ -241,34 +287,40 @@ export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "
             )}
 
             {isSignup && (
-              <div className="pt-1 text-xs leading-5" style={{ color: "#888" }}>
+              <div className="pt-1 text-xs leading-5" style={{ color: "var(--vintage-fog)" }}>
                 <Check>
                   {t.signup.agree}{" "}
-                  <button
+                  <Button
+                    variant="editorial"
+                    size="editorial"
                     type="button"
                     onClick={() => openLegal("terms")}
                     className="font-medium underline underline-offset-2 hover:opacity-80"
-                    style={{ color: "#f5f5f5" }}
+                    style={{ color: "var(--vintage-paper)" }}
                   >
                     {t.signup.terms}
-                  </button>{" "}
+                  </Button>{" "}
                   {t.signup.and}{" "}
-                  <button
+                  <Button
+                    variant="editorial"
+                    size="editorial"
                     type="button"
                     onClick={() => openLegal("privacy")}
                     className="font-medium underline underline-offset-2 hover:opacity-80"
-                    style={{ color: "#f5f5f5" }}
+                    style={{ color: "var(--vintage-paper)" }}
                   >
                     {t.signup.privacy}
-                  </button>
+                  </Button>
                 </Check>
               </div>
             )}
 
-            <button
+            <Button
+              variant="editorial"
+              size="editorial"
               type="submit"
               className="mt-4 flex h-12 w-full items-center justify-center rounded-lg text-base font-semibold transition-colors duration-300"
-              style={{ background: "var(--vintage-red)", color: "#f5f5f5" }}
+              style={{ background: "var(--vintage-red)", color: "var(--vintage-paper)" }}
               onMouseEnter={(e) => {
                 e.currentTarget.style.background =
                   "color-mix(in oklab, var(--vintage-red), #fff 18%)";
@@ -278,16 +330,22 @@ export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "
               }}
             >
               {isSignup ? t.signup.cta : t.login.cta}
-            </button>
+            </Button>
           </form>
 
+          {status && (
+            <p className="auth-live__status" role="status">
+              {status}
+            </p>
+          )}
+
           {/* Switch */}
-          <p className="mt-6 text-center text-xs" style={{ color: "#888" }}>
+          <p className="mt-6 text-center text-xs" style={{ color: "var(--vintage-fog)" }}>
             {isSignup ? t.signup.hasAccount : t.login.noAccount}{" "}
             <a
               href={isSignup ? "/login" : "/signup"}
               className="font-bold underline underline-offset-2 hover:opacity-80"
-              style={{ color: "#f5f5f5" }}
+              style={{ color: "var(--vintage-paper)" }}
             >
               {isSignup ? t.signup.loginLink : t.login.signupLink}
             </a>
@@ -300,32 +358,56 @@ export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "
 
 /* ── Components ────────────────────────────────────── */
 
-function SocialBtn({ icon, label }: { icon: ReactNode; label: string }) {
+function SocialBtn({
+  icon,
+  label,
+  onClick,
+}: {
+  icon: ReactNode;
+  label: string;
+  onClick: () => void;
+}) {
   return (
-    <button
+    <Button
+      variant="editorial"
+      size="editorial"
       type="button"
-      className="flex h-11 items-center justify-center gap-2.5 rounded-lg border text-sm transition-colors hover:bg-white/5"
-      style={{ borderColor: "#333", background: "transparent", color: "#f5f5f5" }}
+      onClick={onClick}
+      className="auth-live__social-button"
+      style={{
+        borderColor: "var(--vintage-line)",
+        background: "transparent",
+        color: "var(--vintage-paper)",
+      }}
     >
       <span className="shrink-0">{icon}</span>
       <span className="whitespace-nowrap">{label}</span>
-    </button>
+    </Button>
   );
 }
 
 function Field({ label, type = "text" }: { label: string; type?: string }) {
+  const id = useId();
   return (
     <div>
       <label
+        htmlFor={id}
         className="mb-1.5 block text-[11px] font-medium tracking-wide"
-        style={{ color: "#888" }}
+        style={{ color: "var(--vintage-fog)" }}
       >
         {label}
       </label>
       <input
+        id={id}
+        required
+        autoComplete={type === "email" ? "email" : type === "password" ? "new-password" : "on"}
         type={type}
         className="h-11 w-full rounded-lg border px-4 text-sm outline-none transition-colors focus:border-[#666]"
-        style={{ borderColor: "#333", background: "transparent", color: "#f5f5f5" }}
+        style={{
+          borderColor: "var(--vintage-line)",
+          background: "transparent",
+          color: "var(--vintage-paper)",
+        }}
       />
     </div>
   );
@@ -338,7 +420,7 @@ function Check({ children }: { children: ReactNode }) {
         <input
           type="checkbox"
           className="peer size-full appearance-none rounded-[3px] border checked:bg-current"
-          style={{ borderColor: "#666", background: "transparent" }}
+          style={{ borderColor: "var(--vintage-line)", background: "transparent" }}
         />
         <svg
           viewBox="0 0 12 12"
@@ -354,7 +436,7 @@ function Check({ children }: { children: ReactNode }) {
           />
         </svg>
       </span>
-      <span style={{ color: "#999" }}>{children}</span>
+      <span style={{ color: "var(--vintage-fog)" }}>{children}</span>
     </label>
   );
 }

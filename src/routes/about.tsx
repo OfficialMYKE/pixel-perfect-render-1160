@@ -11,11 +11,20 @@ import archiveStoreInterior from "@/assets/archive-store-interior.jpg";
 export const Route = createFileRoute("/about")({
   head: () => ({
     meta: [
-      { title: "About — Authentic Vintage Store" },
+      { title: "About \u2014 Authentic Vintage Store" },
       {
         name: "description",
-        content: "The story behind Authentic Vintage Store — curated vintage streetwear from New York.",
+        content:
+          "The story behind Authentic Vintage Store \u2014 curated vintage streetwear from New York.",
       },
+      { property: "og:title", content: "About \u2014 Authentic Vintage Store" },
+      {
+        property: "og:description",
+        content:
+          "The story behind Authentic Vintage Store \u2014 curated vintage streetwear from New York.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: AboutPage,
@@ -177,7 +186,11 @@ function AboutPage() {
         <div className="showroom__media">
           <img
             src={archiveStoreInterior}
-            alt={es ? "Interior del archivo Authentic Vintage Store en Nolita" : "Authentic Vintage Store archive interior in Nolita"}
+            alt={
+              es
+                ? "Interior del archivo Authentic Vintage Store en Nolita"
+                : "Authentic Vintage Store archive interior in Nolita"
+            }
             loading="lazy"
             width={1200}
             height={900}
