@@ -69,12 +69,21 @@ export default function MetroHero({ className }: MetroHeroProps) {
   useEffect(() => {
     const el = headerRef.current;
     if (!el) return;
-    const set = () =>
+    const set = () => {
       document.documentElement.style.setProperty("--site-header-h", `${el.offsetHeight}px`);
+      document.documentElement.style.setProperty("--home-viewport-h", `${window.innerHeight}px`);
+    };
     set();
     const ro = new ResizeObserver(set);
     ro.observe(el);
-    return () => ro.disconnect();
+    window.addEventListener("resize", set);
+    window.visualViewport?.addEventListener("resize", set);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", set);
+      window.visualViewport?.removeEventListener("resize", set);
+      document.documentElement.style.removeProperty("--home-viewport-h");
+    };
   }, []);
   const featured = getFeatured(8);
 
@@ -111,7 +120,7 @@ export default function MetroHero({ className }: MetroHeroProps) {
       <HelixRibbonHero
         showNav={false}
         screens={2}
-        height="calc(100dvh - var(--site-header-h, 0px))"
+        height="calc(var(--home-viewport-h, 100dvh) - var(--site-header-h, 0px))"
         {...(className ? { className } : {})}
         greeting="Authentic"
         name="Vintage Store"
