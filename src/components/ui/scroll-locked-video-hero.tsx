@@ -111,7 +111,7 @@ export default function MetroHero({ className }: MetroHeroProps) {
       <HelixRibbonHero
         showNav={false}
         screens={2}
-        height="calc(100svh - var(--site-header-h, 0px))"
+        height="calc(100dvh - var(--site-header-h, 0px))"
         {...(className ? { className } : {})}
         greeting="Authentic"
         name="Vintage Store"

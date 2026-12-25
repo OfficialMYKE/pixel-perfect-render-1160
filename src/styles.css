@@ -4687,6 +4687,7 @@ html {
 
 .hrh-root {
   overflow-x: clip;
+  background: var(--hrh-bg, var(--vintage-ink));
 }
 .hrh-shop-link {
   min-height: 44px;
