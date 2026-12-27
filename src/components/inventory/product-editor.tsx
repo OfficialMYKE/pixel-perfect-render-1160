@@ -30,7 +30,7 @@ export default function ProductEditor({ row, onClose, onSaved }: { row: Row | nu
       supabase.storage.from(IMAGE_BUCKET).createSignedUrls(row.images, 3600).then(({ data, error: e }) => {
         if (!active) return;
         if (e || !data || data.some(p => !p.signedUrl || p.error)) setError("No pudimos cargar las fotos. Cierra y vuelve a abrir la prenda antes de guardar.");
-        else setPhotos(data.map(p => ({ key: p.path!, path: p.path!, src: p.signedUrl })));
+        else setPhotos(data.map(p => ({ key: p.path!, path: p.path!, src: p.signedUrl! })));
         setLoadingPhotos(false);
       });
     }
