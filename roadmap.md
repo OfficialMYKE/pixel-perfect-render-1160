@@ -1,7 +1,7 @@
 # Current work
 
-- [ ] Correct shared narrow-screen overflow and crowded authentication controls.
-- [ ] Fix navigation, search handoff and category child rendering.
-- [ ] Improve home scroll access, collection repetition and new-arrival controls.
-- [ ] Reset product-detail state and complete page metadata.
-- [ ] Verify desktop/mobile shopping and save corrections.
+- [ ] Add persistent private inventory and image storage with administrator access.
+- [ ] Add inventory access, product editor, multi-image uploads and delete confirmation.
+- [ ] Verify inventory interactions, permissions and mobile layout.
+- [ ] Assign administrator access after the owner supplies their email and signs in.
+- [ ] Authorize avnyc97@gmail.com only after verified account creation; never store the password supplied in chat.

@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1798339243465,
+      "tag": "0000_inventory_products_and_admin_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798339360056,
+      "tag": "0001_authorize_verified_inventory_owner",
+      "breakpoints": true
+    }
+  ]
+}

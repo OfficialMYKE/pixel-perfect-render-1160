@@ -14,6 +14,7 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as BrandsRouteImport } from './routes/brands'
 import { Route as CartRouteImport } from './routes/cart'
 import { Route as HelpRouteImport } from './routes/help'
+import { Route as InventoryRouteImport } from './routes/inventory'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as ProductSlugRouteImport } from './routes/product.$slug'
@@ -44,6 +45,11 @@ const CartRoute = CartRouteImport.update({
 const HelpRoute = HelpRouteImport.update({
   id: '/help',
   path: '/help',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InventoryRoute = InventoryRouteImport.update({
+  id: '/inventory',
+  path: '/inventory',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -83,6 +89,7 @@ export interface FileRoutesByFullPath {
   '/brands': typeof BrandsRoute
   '/cart': typeof CartRoute
   '/help': typeof HelpRoute
+  '/inventory': typeof InventoryRoute
   '/login': typeof LoginRoute
   '/signup': typeof SignupRoute
   '/product/$slug': typeof ProductSlugRoute
@@ -96,6 +103,7 @@ export interface FileRoutesByTo {
   '/brands': typeof BrandsRoute
   '/cart': typeof CartRoute
   '/help': typeof HelpRoute
+  '/inventory': typeof InventoryRoute
   '/login': typeof LoginRoute
   '/signup': typeof SignupRoute
   '/product/$slug': typeof ProductSlugRoute
@@ -110,6 +118,7 @@ export interface FileRoutesById {
   '/brands': typeof BrandsRoute
   '/cart': typeof CartRoute
   '/help': typeof HelpRoute
+  '/inventory': typeof InventoryRoute
   '/login': typeof LoginRoute
   '/signup': typeof SignupRoute
   '/product/$slug': typeof ProductSlugRoute
@@ -125,6 +134,7 @@ export interface FileRouteTypes {
     | '/brands'
     | '/cart'
     | '/help'
+    | '/inventory'
     | '/login'
     | '/signup'
     | '/product/$slug'
@@ -138,6 +148,7 @@ export interface FileRouteTypes {
     | '/brands'
     | '/cart'
     | '/help'
+    | '/inventory'
     | '/login'
     | '/signup'
     | '/product/$slug'
@@ -151,6 +162,7 @@ export interface FileRouteTypes {
     | '/brands'
     | '/cart'
     | '/help'
+    | '/inventory'
     | '/login'
     | '/signup'
     | '/product/$slug'
@@ -165,6 +177,7 @@ export interface RootRouteChildren {
   BrandsRoute: typeof BrandsRoute
   CartRoute: typeof CartRoute
   HelpRoute: typeof HelpRoute
+  InventoryRoute: typeof InventoryRoute
   LoginRoute: typeof LoginRoute
   SignupRoute: typeof SignupRoute
   ProductSlugRoute: typeof ProductSlugRoute
@@ -207,6 +220,13 @@ declare module '@tanstack/react-router' {
       path: '/help'
       fullPath: '/help'
       preLoaderRoute: typeof HelpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/inventory': {
+      id: '/inventory'
+      path: '/inventory'
+      fullPath: '/inventory'
+      preLoaderRoute: typeof InventoryRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -272,6 +292,7 @@ const rootRouteChildren: RootRouteChildren = {
   BrandsRoute: BrandsRoute,
   CartRoute: CartRoute,
   HelpRoute: HelpRoute,
+  InventoryRoute: InventoryRoute,
   LoginRoute: LoginRoute,
   SignupRoute: SignupRoute,
   ProductSlugRoute: ProductSlugRoute,
