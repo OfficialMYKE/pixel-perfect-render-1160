@@ -32,6 +32,11 @@ export default function ProductEditor({ row, onClose, onSaved }: { row: Row | nu
         if (e || !data || data.some(p => !p.signedUrl || p.error)) setError("No pudimos cargar las fotos. Cierra y vuelve a abrir la prenda antes de guardar.");
         else setPhotos(data.map(p => ({ key: p.path!, path: p.path!, src: p.signedUrl! })));
         setLoadingPhotos(false);
+      }).catch(() => {
+        if (!active) return;
+        setError("No pudimos cargar las fotos. Cierra y vuelve a abrir la prenda antes de guardar.");
+        setPhotoFailed(true);
+        setLoadingPhotos(false);
       });
     }
     return () => { active = false; blobs.current.forEach(url => URL.revokeObjectURL(url)); };
