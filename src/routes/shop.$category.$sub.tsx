@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import SiteChrome from "@/components/ui/site-chrome";
+import CategoryHero from "@/components/ui/category-hero";
 import ProductCard from "@/components/ui/product-card";
 import Recommendations from "@/components/ui/recommendations";
 import { getBySub, isValidCategory } from "@/lib/products";
@@ -52,52 +53,57 @@ function SubCategoryPage() {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
   }, [category, sub]);
 
+  const pieceLabel =
+    items.length === 1 ? (lang === "es" ? "pieza" : "piece") : lang === "es" ? "piezas" : "pieces";
+
   return (
     <SiteChrome>
-      <div className="page">
-        <nav className="breadcrumb" aria-label="Breadcrumb">
-          <Link to="/shop">{lang === "es" ? "Tienda" : "Shop"}</Link>
-          <span aria-hidden="true"> / </span>
-          <Link to="/shop/$category" params={{ category }}>
-            {categoryLabel}
-          </Link>
-          <span aria-hidden="true"> / </span>
-          <span aria-current="page">{title}</span>
-        </nav>
-
-        <header className="page__head">
-          <p className="page__eyebrow">{categoryLabel}</p>
-          <h1 className="page__title">{title}</h1>
-          <p className="page__sub">
-            {items.length}{" "}
-            {items.length === 1
-              ? lang === "es"
-                ? "pieza"
-                : "piece"
-              : lang === "es"
-                ? "piezas"
-                : "pieces"}
-          </p>
-        </header>
-
-        {items.length === 0 ? (
-          <div className="empty-state">
-            <p>
-              {lang === "es"
-                ? "No hay piezas en esta subcategoría. Explora el archivo completo."
-                : "No pieces in this subcategory. Explore the full archive."}
-            </p>
-            <Link to="/shop" className="btn btn--outline">
-              {lang === "es" ? "Ver todo" : "View all"}
+      <CategoryHero category={category} sub={sub} count={items.length} />
+      <div className="page cat-page">
+        <div id={`catalogo-${category}-${sub}`} className="sub-catalog">
+          <nav className="breadcrumb" aria-label="Breadcrumb">
+            <Link to="/shop">{lang === "es" ? "Tienda" : "Shop"}</Link>
+            <span aria-hidden="true"> / </span>
+            <Link to="/shop/$category" params={{ category }}>
+              {categoryLabel}
             </Link>
+            <span aria-hidden="true"> / </span>
+            <span aria-current="page">{title}</span>
+          </nav>
+
+          <div className="cat-bar">
+            <div className="cat-bar__lead">
+              <h2 className="cat-bar__title">{lang === "es" ? `Todo ${title}` : `All ${title}`}</h2>
+              <p className="cat-bar__count" aria-live="polite">
+                {items.length} {pieceLabel}
+              </p>
+            </div>
+            <div className="cat-bar__tools">
+              <Link to="/shop/$category" params={{ category }} className="btn btn--outline">
+                {lang === "es" ? `Ver todo ${categoryLabel}` : `View all ${categoryLabel}`}
+              </Link>
+            </div>
           </div>
-        ) : (
-          <div className="product-grid">
-            {items.map((p) => (
-              <ProductCard key={p.slug} product={p} />
-            ))}
-          </div>
-        )}
+
+          {items.length === 0 ? (
+            <div className="empty-state">
+              <p>
+                {lang === "es"
+                  ? "No hay piezas en esta subcategoría. Explora el archivo completo."
+                  : "No pieces in this subcategory. Explore the full archive."}
+              </p>
+              <Link to="/shop" className="btn btn--outline">
+                {lang === "es" ? "Ver todo" : "View all"}
+              </Link>
+            </div>
+          ) : (
+            <div className="product-grid">
+              {items.map((p) => (
+                <ProductCard key={p.slug} product={p} />
+              ))}
+            </div>
+          )}
+        </div>
 
         <Recommendations
           targets={recommendations}

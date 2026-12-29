@@ -108,9 +108,8 @@ export default function VintageNavbar() {
   const pathname = location.pathname;
 
   const isItemActive = (item: NavItem) => {
-    if (item.url === "/shop" && pathname === "/shop") return true;
-    if (item.url !== "/shop" && pathname.startsWith(item.url)) return true;
-    return false;
+    if (item.url === "/shop") return pathname === "/shop";
+    return pathname === item.url || pathname.startsWith(`${item.url}/`);
   };
 
   const openDropdown = (index: number) => {
@@ -242,49 +241,56 @@ export default function VintageNavbar() {
             onMouseLeave={closeDropdown}
             aria-label={lang === "es" ? "Menú principal" : "Main menu"}
           >
-            {navItems.map((item, i) =>
-              item.columns ? (
+            {navItems.map((item, i) => {
+              if (!item.columns) {
+                return (
+                  <Link
+                    key={i}
+                    to={item.url}
+                    className={`vn__item ${isItemActive(item) ? "is-active" : ""} ${item.highlight ? "vn__item--highlight" : ""}`}
+                    aria-current={isItemActive(item) ? "page" : undefined}
+                  >
+                    {item.title}
+                  </Link>
+                );
+              }
+              const inSection = isItemActive(item);
+              const expanded = inSection && activeDropdown === i;
+              return (
                 <Link
                   key={i}
                   to="/shop/$category"
                   params={{ category: item.url.replace("/shop/", "") }}
-                  className={`vn__item ${activeDropdown === i || isItemActive(item) ? "is-active" : ""} ${item.highlight ? "vn__item--highlight" : ""}`}
-                  onMouseEnter={() => openDropdown(i)}
-                  onFocus={() => openDropdown(i)}
+                  className={`vn__item ${expanded || inSection ? "is-active" : ""} ${item.highlight ? "vn__item--highlight" : ""}`}
+                  onMouseEnter={() => inSection && openDropdown(i)}
+                  onFocus={() => inSection && openDropdown(i)}
                   onClick={() => setActiveDropdown(null)}
-                  aria-expanded={activeDropdown === i}
-                  aria-haspopup="true"
-                  aria-current={isItemActive(item) ? "page" : undefined}
+                  aria-expanded={inSection ? expanded : undefined}
+                  aria-haspopup={inSection ? "true" : undefined}
+                  aria-current={inSection ? "page" : undefined}
                 >
                   {item.title}
-                  <svg
-                    className={`vn__chevron ${activeDropdown === i ? "is-open" : ""}`}
-                    width="10"
-                    height="6"
-                    viewBox="0 0 10 6"
-                    fill="none"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M1 1L5 5L9 1"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
+                  {inSection && (
+                    <svg
+                      className={`vn__chevron ${expanded ? "is-open" : ""}`}
+                      width="10"
+                      height="6"
+                      viewBox="0 0 10 6"
+                      fill="none"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M1 1L5 5L9 1"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  )}
                 </Link>
-              ) : (
-                <Link
-                  key={i}
-                  to={item.url}
-                  className={`vn__item ${isItemActive(item) ? "is-active" : ""} ${item.highlight ? "vn__item--highlight" : ""}`}
-                  aria-current={isItemActive(item) ? "page" : undefined}
-                >
-                  {item.title}
-                </Link>
-              ),
-            )}
+              );
+            })}
           </nav>
 
           <div className="vn__actions">
@@ -426,7 +432,7 @@ export default function VintageNavbar() {
       )}
 
       {/* Desktop mega dropdown */}
-      {activeItem?.columns && (
+      {activeItem?.columns && isItemActive(activeItem) && (
         <div
           className="vn__mega"
           onMouseEnter={() => activeDropdown !== null && openDropdown(activeDropdown)}
@@ -497,10 +503,52 @@ export default function VintageNavbar() {
           </Button>
         </div>
         <nav className="vn__mobile-nav" aria-label={lang === "es" ? "Menú principal" : "Main menu"}>
-          {navItems.map((item, i) => (
-            <div key={i} className="vn__mobile-group">
-              {item.columns ? (
-                <div className="vn__mobile-row">
+          {navItems.map((item, i) => {
+            const expandable = Boolean(item.columns) && isItemActive(item);
+            return (
+              <div key={i} className="vn__mobile-group">
+                {expandable ? (
+                  <div className="vn__mobile-row">
+                    <Link
+                      to="/shop/$category"
+                      params={{ category: item.url.replace("/shop/", "") }}
+                      className={`vn__mobile-item ${item.highlight ? "vn__item--highlight" : ""}`}
+                      onClick={closeMobile}
+                    >
+                      {item.title}
+                    </Link>
+                    <Button
+                      variant="editorial"
+                      size="editorial"
+                      className="vn__mobile-toggle"
+                      onClick={() => setMobileExpanded(mobileExpanded === i ? null : i)}
+                      aria-expanded={mobileExpanded === i}
+                      aria-controls={`mobile-sub-${i}`}
+                      aria-label={
+                        lang === "es"
+                          ? `${mobileExpanded === i ? "Ocultar" : "Mostrar"} categorías de ${item.title}`
+                          : `${mobileExpanded === i ? "Hide" : "Show"} ${item.title} categories`
+                      }
+                    >
+                      <svg
+                        className={`vn__chevron ${mobileExpanded === i ? "is-open" : ""}`}
+                        width="10"
+                        height="6"
+                        viewBox="0 0 10 6"
+                        fill="none"
+                        aria-hidden="true"
+                      >
+                        <path
+                          d="M1 1L5 5L9 1"
+                          stroke="currentColor"
+                          strokeWidth="1.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    </Button>
+                  </div>
+                ) : item.columns ? (
                   <Link
                     to="/shop/$category"
                     params={{ category: item.url.replace("/shop/", "") }}
@@ -509,80 +557,50 @@ export default function VintageNavbar() {
                   >
                     {item.title}
                   </Link>
-                  <Button
-                    variant="editorial"
-                    size="editorial"
-                    className="vn__mobile-toggle"
-                    onClick={() => setMobileExpanded(mobileExpanded === i ? null : i)}
-                    aria-expanded={mobileExpanded === i}
-                    aria-controls={`mobile-sub-${i}`}
-                    aria-label={
-                      lang === "es"
-                        ? `${mobileExpanded === i ? "Ocultar" : "Mostrar"} categorías de ${item.title}`
-                        : `${mobileExpanded === i ? "Hide" : "Show"} ${item.title} categories`
-                    }
+                ) : (
+                  <Link
+                    to={item.url}
+                    className={`vn__mobile-item ${item.highlight ? "vn__item--highlight" : ""}`}
+                    onClick={closeMobile}
                   >
-                    <svg
-                      className={`vn__chevron ${mobileExpanded === i ? "is-open" : ""}`}
-                      width="10"
-                      height="6"
-                      viewBox="0 0 10 6"
-                      fill="none"
-                      aria-hidden="true"
-                    >
-                      <path
-                        d="M1 1L5 5L9 1"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                  </Button>
-                </div>
-              ) : (
-                <Link
-                  to={item.url}
-                  className={`vn__mobile-item ${item.highlight ? "vn__item--highlight" : ""}`}
-                  onClick={closeMobile}
-                >
-                  {item.title}
-                </Link>
-              )}
-              {item.columns && mobileExpanded === i && (
-                <div className="vn__mobile-sub" id={`mobile-sub-${i}`}>
-                  <div className="vn__mobile-sub-group">
-                    <Link
-                      to={item.url}
-                      className="vn__mobile-link vn__mobile-link--all"
-                      onClick={closeMobile}
-                    >
-                      {t.nav.verTodo} →
-                    </Link>
-                  </div>
-                  {item.columns.map((col) => (
-                    <div key={col.label} className="vn__mobile-sub-group">
-                      <h4 className="vn__mobile-label">{col.label}</h4>
-                      {col.items.map((link) => (
-                        <Link
-                          key={link.slug}
-                          to="/shop/$category/$sub"
-                          params={{
-                            category: item.url.replace("/shop/", ""),
-                            sub: link.slug,
-                          }}
-                          className="vn__mobile-link"
-                          onClick={closeMobile}
-                        >
-                          {link.label}
-                        </Link>
-                      ))}
+                    {item.title}
+                  </Link>
+                )}
+                {expandable && mobileExpanded === i && (
+                  <div className="vn__mobile-sub" id={`mobile-sub-${i}`}>
+                    <div className="vn__mobile-sub-group">
+                      <Link
+                        to={item.url}
+                        className="vn__mobile-link vn__mobile-link--all"
+                        onClick={closeMobile}
+                      >
+                        {t.nav.verTodo} →
+                      </Link>
                     </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
+                    {item.columns?.map((col) => (
+                      <div key={col.label} className="vn__mobile-sub-group">
+                        <h4 className="vn__mobile-label">{col.label}</h4>
+                        {col.items.map((link) => (
+                          <Link
+                            key={link.slug}
+                            to="/shop/$category/$sub"
+                            params={{
+                              category: item.url.replace("/shop/", ""),
+                              sub: link.slug,
+                            }}
+                            className="vn__mobile-link"
+                            onClick={closeMobile}
+                          >
+                            {link.label}
+                          </Link>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </nav>
         <div className="vn__mobile-account">
           <Link to="/shop" onClick={closeMobile}>

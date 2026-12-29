@@ -4,6 +4,7 @@ import heroNinos from "@/assets/products/kids-denim-jacket.jpg";
 import heroAccesorios from "@/assets/products/trucker-cap-red.jpg";
 import heroNuevos from "@/assets/models/model-workwear.jpg";
 import heroOfertas from "@/assets/models/model-graphic-tee.jpg";
+import { getCategoryLabel, getSubLabel } from "@/lib/catalog";
 import { useLanguage } from "@/lib/i18n";
 
 interface HeroCopy {
@@ -77,10 +78,25 @@ const HERO_COPY = {
   },
 } satisfies Record<string, HeroCopy>;
 
-export default function CategoryHero({ category, count }: { category: string; count: number }) {
+export default function CategoryHero({
+  category,
+  count,
+  sub,
+}: {
+  category: string;
+  count: number;
+  sub?: string;
+}) {
   const { lang } = useLanguage();
   const copy: HeroCopy = HERO_COPY[category as keyof typeof HERO_COPY] ?? HERO_COPY.hombre;
-  const titleId = `cat-hero-title-${category}`;
+  const categoryLabel = getCategoryLabel(category, lang);
+  const subLabel = sub ? getSubLabel(category, sub, lang) : null;
+  const title = subLabel ?? copy.title[lang];
+  const kicker = subLabel
+    ? `${categoryLabel} · ${lang === "es" ? "Subcategoría" : "Subcategory"}`
+    : copy.kicker[lang];
+  const titleId = subLabel ? `sub-hero-title-${category}-${sub}` : `cat-hero-title-${category}`;
+  const ctaHref = subLabel ? `#catalogo-${category}-${sub}` : `#catalogo-${category}`;
   const pieceLabel =
     count === 1 ? (lang === "es" ? "pieza" : "piece") : lang === "es" ? "piezas" : "pieces";
 
@@ -100,10 +116,10 @@ export default function CategoryHero({ category, count }: { category: string; co
       <div className="cat-hero__inner">
         <p className="cat-hero__eyebrow">
           <span className="cat-hero__dot" aria-hidden="true" />
-          {copy.kicker[lang]}
+          {kicker}
         </p>
-        <h1 id={titleId} className="cat-hero__title">
-          {copy.title[lang]}
+        <h1 id={titleId} className={`cat-hero__title ${subLabel ? "cat-hero__title--sub" : ""}`}>
+          {title}
         </h1>
         <div className="cat-hero__footer">
           <p className="cat-hero__tagline">{copy.tagline[lang]}</p>
@@ -111,7 +127,7 @@ export default function CategoryHero({ category, count }: { category: string; co
             <p className="cat-hero__meta">
               {count} {pieceLabel} · 1 OF 1
             </p>
-            <a className="cat-hero__cta" href={`#catalogo-${category}`}>
+            <a className="cat-hero__cta" href={ctaHref}>
               {lang === "es" ? "Ver piezas" : "Shop pieces"}
               <span aria-hidden="true">↓</span>
             </a>
