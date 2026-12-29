@@ -5254,14 +5254,14 @@ body:has(.hrh-root) {
 .cat-hero__title {
   margin: 0;
   font:
-    900 clamp(64px, 13vw, 196px)/0.82 "Arial Black",
+    900 clamp(34px, 12.5vw, 180px)/0.82 "Arial Black",
     Arial,
     Helvetica,
     sans-serif;
   letter-spacing: -0.04em;
   text-transform: uppercase;
   color: var(--vintage-paper);
-  overflow-wrap: anywhere;
+  white-space: nowrap;
   animation: cat-hero-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 
@@ -5270,6 +5270,8 @@ body:has(.hrh-root) {
   line-height: 0.9;
   letter-spacing: -0.03em;
   max-width: 1100px;
+  white-space: normal;
+  overflow-wrap: break-word;
   text-wrap: balance;
 }
 
