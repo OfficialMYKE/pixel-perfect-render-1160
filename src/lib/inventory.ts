@@ -7,7 +7,7 @@ export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 export const inventorySchema = z.object({
   name: z.string().trim().min(1, "Escribe el nombre de la prenda.").max(160),
   description: z.string().trim().max(5000),
-  category: z.enum(["hombre", "mujer", "ninos", "accesorios"]),
+  category: z.enum(["hombre", "mujer", "ninos", "deportes", "accesorios"]),
   sub: z.string().min(1, "Selecciona el tipo de prenda."),
   brand: z.string().trim().max(160),
   price: z.number().finite().min(0).max(9999999999.99).refine(v => Math.abs(v * 100 - Math.round(v * 100)) < 0.0001, "Usa como máximo dos decimales."),

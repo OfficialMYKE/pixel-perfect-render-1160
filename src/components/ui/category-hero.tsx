@@ -1,6 +1,7 @@
 import heroHombre from "@/assets/models/model-hoodie.jpg";
 import heroMujer from "@/assets/models/model-varsity.jpg";
 import heroNinos from "@/assets/products/kids-denim-jacket.jpg";
+import heroDeportes from "@/assets/models/model-sports.png";
 import heroAccesorios from "@/assets/products/trucker-cap-red.jpg";
 import heroNuevos from "@/assets/models/model-workwear.jpg";
 import heroOfertas from "@/assets/models/model-graphic-tee.jpg";
@@ -44,6 +45,16 @@ const HERO_COPY = {
     tagline: {
       es: "Ropa infantil vintage en tallas de 4 a 10 años, lista para otra generación.",
       en: "Vintage kids' clothing in sizes 4 to 10, ready for another generation.",
+    },
+  },
+  deportes: {
+    image: heroDeportes,
+    position: "center 22%",
+    kicker: { es: "Sección deportes", en: "Sports section" },
+    title: { es: "Deportes", en: "Sports" },
+    tagline: {
+      es: "Track jackets, jerseys y sneakers de archivo para la cancha y la calle.",
+      en: "Archive track jackets, jerseys and sneakers for the court and the street.",
     },
   },
   accesorios: {

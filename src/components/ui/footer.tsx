@@ -135,6 +135,11 @@ export default function Footer() {
                   </Link>
                 </li>
                 <li>
+                  <Link to="/shop/$category" params={{ category: "deportes" }}>
+                    {t.footer.shop.deportes}
+                  </Link>
+                </li>
+                <li>
                   <Link to="/shop/$category" params={{ category: "accesorios" }}>
                     {t.footer.shop.accesorios}
                   </Link>

@@ -3449,7 +3449,7 @@ body {
 /* -- Category tiles ------------------------------------- */
 .category-tiles {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: clamp(10px, 1.5vw, 18px);
 }
 .category-tile {
@@ -3494,6 +3494,9 @@ body {
 @media (max-width: 900px) {
   .category-tiles {
     grid-template-columns: repeat(2, 1fr);
+  }
+  .category-tile:last-child:nth-child(odd) {
+    grid-column: span 2;
   }
 }
 

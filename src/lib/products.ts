@@ -17,9 +17,15 @@ import photo_canvas_tote from "@/assets/products/canvas-tote.jpg";
 import photo_aviator_sunglasses from "@/assets/products/aviator-sunglasses.jpg";
 import photo_ribbed_beanie from "@/assets/products/ribbed-beanie.jpg";
 import photo_silk_scarf from "@/assets/products/silk-scarf.jpg";
+import photo_track_jacket_90s from "@/assets/products/track-jacket-90s.png";
+import photo_basketball_jersey from "@/assets/products/basketball-jersey.png";
+import photo_track_pants_stripe from "@/assets/products/track-pants-stripe.png";
+import photo_running_sneakers_90s from "@/assets/products/running-sneakers-90s.png";
+import photo_duffle_bag_sports from "@/assets/products/duffle-bag-sports.png";
+import photo_sports_cap_vintage from "@/assets/products/sports-cap-vintage.png";
 import { NAV_SUBS, slugify } from "@/lib/catalog";
 
-export type Category = "hombre" | "mujer" | "ninos" | "accesorios";
+export type Category = "hombre" | "mujer" | "ninos" | "deportes" | "accesorios";
 
 export interface Product {
   slug: string;
@@ -37,7 +43,7 @@ export interface Product {
   description: { en: string; es: string };
 }
 
-export const CATEGORIES: Category[] = ["hombre", "mujer", "ninos", "accesorios"];
+export const CATEGORIES: Category[] = ["hombre", "mujer", "ninos", "deportes", "accesorios"];
 
 export const products: Product[] = [
   {
@@ -349,6 +355,103 @@ export const products: Product[] = [
     description: {
       en: "Printed silk scarf with hand-rolled edges. Wear it on your neck, hair, or bag.",
       es: "Bufanda de seda estampada con bordes enrollados a mano. Úsala en el cuello, el pelo o el bolso.",
+    },
+  },
+  {
+    slug: "nylon-track-jacket-90s",
+    name: { en: "90s Nylon Track Jacket", es: "Chaqueta Deportiva de Nylon años 90" },
+    category: "deportes",
+    sub: "track-jackets",
+    tags: ["new"],
+    price: 78,
+    sizes: ["S", "M", "L", "XL"],
+    condition: "Excellent",
+    brand: "Starter Archive",
+    images: [photo_track_jacket_90s],
+    description: {
+      en: "Navy and red color-blocked nylon track jacket with white piping. Full zip, stand collar, elastic cuffs.",
+      es: "Chaqueta deportiva de nylon en bloques azul marino y rojo con vivos blancos. Cierre completo, cuello alto y puños elásticos.",
+    },
+  },
+  {
+    slug: "basketball-jersey-23",
+    name: { en: "Vintage Basketball Jersey", es: "Jersey de Básquetbol Vintage" },
+    category: "deportes",
+    sub: "sport-jerseys",
+    tags: [],
+    price: 64,
+    sizes: ["M", "L", "XL"],
+    condition: "Very Good",
+    brand: "Sand Knit",
+    images: [photo_basketball_jersey],
+    description: {
+      en: "Purple mesh basketball jersey with gold and white trim. Faded number 23 on the front, no stains.",
+      es: "Jersey de básquetbol en malla morada con ribete dorado y blanco. Número 23 desvanecido al frente, sin manchas.",
+    },
+  },
+  {
+    slug: "striped-track-pants",
+    name: { en: "Side-Stripe Track Pants", es: "Pantalón Deportivo con Franjas" },
+    category: "deportes",
+    sub: "trackpants",
+    tags: [],
+    price: 58,
+    sizes: ["S", "M", "L", "XL"],
+    condition: "Excellent",
+    brand: "Adidas Archive",
+    images: [photo_track_pants_stripe],
+    description: {
+      en: "Black nylon track pants with three white side stripes, drawstring waist and tapered elastic cuffs.",
+      es: "Pantalón deportivo de nylon negro con tres franjas blancas laterales, cintura con cordón y puños elásticos.",
+    },
+  },
+  {
+    slug: "running-sneakers-90s",
+    name: { en: "90s Running Sneakers", es: "Sneakers Running años 90" },
+    category: "deportes",
+    sub: "running-sneakers",
+    tags: ["new"],
+    price: 92,
+    sizes: ["8", "9", "10", "11"],
+    condition: "Very Good",
+    brand: "New Balance Vintage",
+    images: [photo_running_sneakers_90s],
+    description: {
+      en: "Grey suede and white mesh running sneakers with navy accents. Original laces, honest wear on the soles.",
+      es: "Sneakers de running en gamuza gris y malla blanca con detalles azul marino. Cordones originales, desgaste honesto en la suela.",
+    },
+  },
+  {
+    slug: "sports-duffle-bag",
+    name: { en: "Sports Duffle Bag", es: "Bolso Deportivo" },
+    category: "deportes",
+    sub: "duffle-bags",
+    tags: ["sale"],
+    price: 44,
+    compareAt: 60,
+    sizes: ["One size"],
+    condition: "Excellent",
+    brand: "Private Label",
+    images: [photo_duffle_bag_sports],
+    description: {
+      en: "Navy nylon duffle with red webbing straps, side zip pockets and a detachable shoulder strap.",
+      es: "Bolso deportivo de nylon azul marino con asas rojas, bolsillos laterales con cierre y correa desmontable.",
+    },
+  },
+  {
+    slug: "vintage-sports-cap",
+    name: { en: "Sports Cap", es: "Gorra Deportiva" },
+    category: "deportes",
+    sub: "sports-caps",
+    tags: [],
+    price: 30,
+    sizes: ["One size"],
+    condition: "Good",
+    brand: "Vintage Deadstock",
+    images: [photo_sports_cap_vintage],
+    description: {
+      en: "Navy cotton cap with a red brim and embroidered crest. Adjustable strap, soft broken-in crown.",
+      es: "Gorra de algodón azul marino con visera roja y escudo bordado. Correa ajustable y corona suavizada por el uso.",
     },
   },
 ];

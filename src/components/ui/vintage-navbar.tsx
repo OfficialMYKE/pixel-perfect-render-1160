@@ -68,6 +68,11 @@ function getNavItems(t: NavTranslations, lang: CatalogLang, catalog: Product[]):
       columns: columnsFor("ninos", false),
     },
     {
+      title: t.nav.deportes,
+      url: "/shop/deportes",
+      columns: columnsFor("deportes", false),
+    },
+    {
       title: t.nav.accesorios,
       url: "/shop/accesorios",
       columns: columnsFor("accesorios", false),

@@ -53,7 +53,7 @@ const HERO_MODELS = [
 // Repeat the editorial model shots to fill the helix ribbon.
 const HELIX_PROJECTS = [...HERO_MODELS, ...HERO_MODELS];
 
-const CATEGORY_TILES = ["hombre", "mujer", "ninos", "accesorios"] as const;
+const CATEGORY_TILES = ["hombre", "mujer", "ninos", "deportes", "accesorios"] as const;
 
 const TRUST_ITEMS = [
   { icon: Truck, key: "shipping" },

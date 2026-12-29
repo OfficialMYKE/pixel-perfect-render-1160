@@ -1,6 +1,6 @@
 export type CatalogLang = "en" | "es";
 
-export type CategorySlug = "hombre" | "mujer" | "ninos" | "accesorios" | "nuevos" | "ofertas";
+export type CategorySlug = "hombre" | "mujer" | "ninos" | "deportes" | "accesorios" | "nuevos" | "ofertas";
 
 export type NavLabelKey =
   | "ropaSuperior"
@@ -27,6 +27,7 @@ export const CATEGORY_LABELS: Record<CategorySlug, { en: string; es: string }> =
   hombre: { en: "Men", es: "Hombre" },
   mujer: { en: "Women", es: "Mujer" },
   ninos: { en: "Kids", es: "Niños" },
+  deportes: { en: "Sports", es: "Deportes" },
   accesorios: { en: "Accessories", es: "Accesorios" },
   nuevos: { en: "New Arrivals", es: "Nuevos ingresos" },
   ofertas: { en: "Sale", es: "Ofertas" },
@@ -202,6 +203,30 @@ export const NAV_SUBS: Record<string, SubGroup[]> = {
       ],
     },
   ],
+  deportes: [
+    {
+      key: "ropaSuperior",
+      items: [
+        { slug: "sport-jerseys", en: "Sport Jerseys", es: "Jerseys Deportivos" },
+        { slug: "track-jackets", en: "Track Jackets", es: "Chaquetas Deportivas" },
+      ],
+    },
+    {
+      key: "ropaInferior",
+      items: [{ slug: "trackpants", en: "Trackpants", es: "Pantalones Deportivos" }],
+    },
+    {
+      key: "calzado",
+      items: [{ slug: "running-sneakers", en: "Running Sneakers", es: "Sneakers de Running" }],
+    },
+    {
+      key: "accesorios",
+      items: [
+        { slug: "duffle-bags", en: "Duffle Bags", es: "Bolsos Deportivos" },
+        { slug: "sports-caps", en: "Sports Caps", es: "Gorras Deportivas" },
+      ],
+    },
+  ],
   accesorios: [
     {
       key: "cabeza",
@@ -286,6 +311,12 @@ export const RECOMMENDATIONS: Record<string, RecTarget[]> = {
     { category: "ofertas" },
   ],
   ninos: [
+    { category: "hombre" },
+    { category: "mujer" },
+    { category: "accesorios" },
+    { category: "nuevos" },
+  ],
+  deportes: [
     { category: "hombre" },
     { category: "mujer" },
     { category: "accesorios" },
@@ -399,6 +430,42 @@ export const RECOMMENDATIONS: Record<string, RecTarget[]> = {
     { category: "accesorios", sub: "sunglasses" },
     { category: "mujer", sub: "knitwear-cardigans" },
     { category: "hombre", sub: "jackets-coats" },
+  ],
+  "track-jackets": [
+    { category: "deportes", sub: "trackpants" },
+    { category: "deportes", sub: "running-sneakers" },
+    { category: "deportes", sub: "sports-caps" },
+    { category: "hombre", sub: "jackets-coats" },
+  ],
+  "sport-jerseys": [
+    { category: "deportes", sub: "trackpants" },
+    { category: "deportes", sub: "running-sneakers" },
+    { category: "deportes", sub: "sports-caps" },
+    { category: "deportes", sub: "duffle-bags" },
+  ],
+  trackpants: [
+    { category: "deportes", sub: "track-jackets" },
+    { category: "deportes", sub: "running-sneakers" },
+    { category: "deportes", sub: "sport-jerseys" },
+    { category: "deportes", sub: "sports-caps" },
+  ],
+  "running-sneakers": [
+    { category: "deportes", sub: "track-jackets" },
+    { category: "deportes", sub: "trackpants" },
+    { category: "deportes", sub: "sport-jerseys" },
+    { category: "mujer", sub: "sneakers" },
+  ],
+  "duffle-bags": [
+    { category: "deportes", sub: "track-jackets" },
+    { category: "deportes", sub: "sports-caps" },
+    { category: "accesorios", sub: "fanny-packs" },
+    { category: "deportes", sub: "running-sneakers" },
+  ],
+  "sports-caps": [
+    { category: "deportes", sub: "track-jackets" },
+    { category: "deportes", sub: "sport-jerseys" },
+    { category: "accesorios", sub: "snapbacks-trucker-caps" },
+    { category: "deportes", sub: "duffle-bags" },
   ],
 };
 
