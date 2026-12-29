@@ -1,11 +1,13 @@
 import { Button } from "@/components/ui/button";
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import SiteChrome from "@/components/ui/site-chrome";
 import ProductCard from "@/components/ui/product-card";
 import { getRelated, type Product } from "@/lib/products";
 import { publicCatalogQueryOptions, useCatalog } from "@/lib/catalog-data";
 import { getCategoryLabel, getSubLabel } from "@/lib/catalog";
+import { useAuth } from "@/lib/auth";
+import { currentPath, rememberNextPath } from "@/lib/auth-redirect";
 import { useCart } from "@/lib/cart";
 import { useLanguage } from "@/lib/i18n";
 import { ShoppingCart } from "lucide-react";
@@ -52,7 +54,9 @@ function ProductPage() {
   const product: Product = productFromLoader;
   const catalog = useCatalog();
   const { lang } = useLanguage();
+  const { user, loading: authLoading } = useAuth();
   const { add } = useCart();
+  const navigate = useNavigate();
   const addedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const [imageIdx, setImageIdx] = useState(0);
@@ -70,8 +74,15 @@ function ProductPage() {
   const related = getRelated(product, 4, catalog);
   const needsSize = product.sizes.length > 1;
 
+  const needsLogin = !authLoading && !user;
+
   const handleAdd = () => {
-    if (product.stock === 0) return;
+    if (product.stock === 0 || authLoading) return;
+    if (!user) {
+      rememberNextPath(currentPath());
+      void navigate({ to: "/login" });
+      return;
+    }
     if (needsSize && !size) {
       setError(true);
       return;
@@ -207,13 +218,17 @@ function ProductPage() {
                 ? lang === "es"
                   ? "Agotado"
                   : "Sold out"
-                : added
+                : needsLogin
                   ? lang === "es"
-                    ? "Añadido ✓"
-                    : "Added ✓"
-                  : lang === "es"
-                    ? "Añadir al carrito"
-                    : "Add to cart"}
+                    ? "Inicia sesión para añadir"
+                    : "Sign in to add to cart"
+                  : added
+                    ? lang === "es"
+                      ? "Añadido ✓"
+                      : "Added ✓"
+                    : lang === "es"
+                      ? "Añadir al carrito"
+                      : "Add to cart"}
               {product.stock !== 0 && <ShoppingCart size={18} aria-hidden="true" />}
             </Button>
 

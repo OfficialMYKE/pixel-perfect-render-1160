@@ -9,6 +9,8 @@ import { getCategoryLabel } from "@/lib/catalog";
 import { Search } from "lucide-react";
 import { filterArchive } from "@/lib/shop-filter";
 import { useLanguage } from "@/lib/i18n";
+import { useAuth } from "@/lib/auth";
+import { rememberNextPath } from "@/lib/auth-redirect";
 import { useFavorites } from "@/lib/favorites";
 
 export const Route = createFileRoute("/shop/")({
@@ -46,7 +48,8 @@ type Sort = "featured" | "price-asc" | "price-desc";
 function ShopPage() {
   const { lang } = useLanguage();
   const navigate = useNavigate();
-  const { slugs: favoriteSlugs } = useFavorites();
+  const { user, loading: authLoading } = useAuth();
+  const { slugs: favoriteSlugs, loading: favoritesLoading } = useFavorites();
   const search = Route.useSearch();
   const catalog = useCatalog();
   const favoritesOnly = search.favorites === true;
@@ -59,17 +62,20 @@ function ShopPage() {
   const [category, setCategory] = useState<Category | "all">("all");
   const [sort, setSort] = useState<Sort>("featured");
 
+  const favoritesLocked = favoritesOnly && !authLoading && !user;
   const visible = useMemo(
     () =>
-      filterArchive(catalog, {
-        query,
-        category,
-        sort,
-        favoritesOnly,
-        favorites: favoriteSlugs,
-        brands: brand ? [brand] : [],
-      }),
-    [catalog, category, sort, query, brand, favoritesOnly, favoriteSlugs],
+      favoritesLocked
+        ? []
+        : filterArchive(catalog, {
+            query,
+            category,
+            sort,
+            favoritesOnly,
+            favorites: favoriteSlugs,
+            brands: brand ? [brand] : [],
+          }),
+    [catalog, category, sort, query, brand, favoritesOnly, favoriteSlugs, favoritesLocked],
   );
 
   return (
@@ -155,7 +161,7 @@ function ShopPage() {
         </div>
 
         <p className="shop-count" aria-live="polite">
-          {visible.length}{" "}
+          {favoritesLocked || (favoritesOnly && favoritesLoading) ? "—" : visible.length}{" "}
           {visible.length === 1
             ? lang === "es"
               ? "pieza"
@@ -165,7 +171,26 @@ function ShopPage() {
               : "pieces"}
         </p>
 
-        {visible.length === 0 ? (
+        {favoritesLocked ? (
+          <div className="empty-state">
+            <p>
+              {lang === "es"
+                ? "Inicia sesión para ver y guardar tus prendas favoritas."
+                : "Sign in to view and save your favorite pieces."}
+            </p>
+            <Button
+              variant="editorial"
+              size="editorial"
+              onClick={() => {
+                rememberNextPath("/shop?favorites=true");
+                void navigate({ to: "/login" });
+              }}
+              className="btn btn--primary"
+            >
+              {lang === "es" ? "Iniciar sesión" : "Sign in"}
+            </Button>
+          </div>
+        ) : visible.length === 0 ? (
           <div className="empty-state">
             <p>
               {favoritesOnly && favoriteSlugs.length === 0

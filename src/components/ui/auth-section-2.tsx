@@ -1,7 +1,18 @@
 import { Button } from "@/components/ui/button";
-import { useEffect, useId, useState, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, Eye, EyeOff } from "lucide-react";
+import {
+  useEffect,
+  useId,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import { ArrowLeft, ArrowRight, Eye, EyeOff, Github } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/lib/auth";
+import { authRedirectUrl, consumeNextPath, rememberNextPath } from "@/lib/auth-redirect";
+import { useAuthProviders, type SocialProvider } from "@/lib/auth-providers";
+import type { AuthError } from "@supabase/supabase-js";
 import LegalPages from "@/components/ui/legal-pages";
 import vintageStore from "@/assets/vintage-store.jpg";
 import vintage01 from "@/assets/vintage-streetwear-01.jpg";
@@ -49,22 +60,121 @@ const slides = [
 
 const FONT = "Arial, Helvetica, sans-serif";
 
+type Tone = "error" | "success" | "info";
+type AuthStatus = { tone: Tone; message: string } | null;
+type BusyAction = "password" | "magic" | "oauth" | "forgot" | null;
+
+const authCopy = {
+  es: {
+    or: "o",
+    account: "tu cuenta",
+    magic: "Enviarme un enlace de acceso",
+    magicBusy: "Enviando enlace…",
+    magicHint: "Sin contraseña: te enviamos un enlace de un solo uso a tu correo.",
+    forgot: "¿Olvidaste tu contraseña?",
+    forgotTitle: "Recuperar contraseña",
+    forgotSubtitle: "Escribe tu correo y te enviaremos un enlace para crear una contraseña nueva.",
+    forgotCta: "Enviar enlace",
+    forgotBusy: "Enviando…",
+    forgotBack: "Volver a iniciar sesión",
+    forgotSent: "Si el correo está registrado, recibirás un enlace para restablecer tu contraseña.",
+    signedInTitle: "Ya tienes una sesión iniciada",
+    signedInAs: (email: string) => `Has iniciado sesión como ${email}.`,
+    continueShopping: "Continuar en la tienda",
+    favorites: "Ver mis favoritos",
+    signOut: "Cerrar sesión",
+    signingIn: "Iniciando sesión…",
+    creating: "Creando cuenta…",
+    signupSent: "Te enviamos un correo de confirmación. Ábrelo para activar tu cuenta y volver a la tienda.",
+    magicSent: "Si el correo es válido, recibirás un enlace de acceso en unos segundos. Revisa también spam.",
+    emailRequired: "Escribe tu correo electrónico.",
+    passwordRequired: "Escribe tu contraseña.",
+    passwordShort: "Usa una contraseña de al menos 8 caracteres.",
+    passwordMismatch: "Las contraseñas no coinciden.",
+    termsConsent: "Acepto los Términos de Servicio y la Política de Privacidad",
+    invalidCredentials: "Correo o contraseña incorrectos.",
+    emailUnconfirmed: "Confirma tu correo antes de iniciar sesión. Revisa tu bandeja de entrada.",
+    rateLimited: "Demasiados intentos. Espera unos minutos antes de volver a intentarlo.",
+    invalidEmail: "Introduce un correo electrónico válido.",
+    emailNotAuthorized: "No pudimos enviar el correo a esa dirección en este momento. Prueba con otro correo.",
+    loginFailed: "No pudimos iniciar sesión. Inténtalo de nuevo en unos instantes.",
+    signupFailed: "No pudimos crear la cuenta. Si ya tienes una, inicia sesión o recupera tu contraseña.",
+    linkFailed: "No pudimos enviar el enlace. Inténtalo de nuevo en unos instantes.",
+    oauthFailed: "No pudimos conectar con ese proveedor. Inténtalo de nuevo.",
+    unexpected: "Algo salió mal. Inténtalo de nuevo.",
+    github: "Continuar con GitHub",
+  },
+  en: {
+    or: "or",
+    account: "your account",
+    magic: "Email me a sign-in link",
+    magicBusy: "Sending link…",
+    magicHint: "Passwordless: we'll email you a single-use sign-in link.",
+    forgot: "Forgot password?",
+    forgotTitle: "Reset password",
+    forgotSubtitle: "Enter your email and we'll send you a link to set a new password.",
+    forgotCta: "Send link",
+    forgotBusy: "Sending…",
+    forgotBack: "Back to sign in",
+    forgotSent: "If that email is registered, you'll receive a link to reset your password.",
+    signedInTitle: "You're already signed in",
+    signedInAs: (email: string) => `You're signed in as ${email}.`,
+    continueShopping: "Continue shopping",
+    favorites: "View my favorites",
+    signOut: "Sign out",
+    signingIn: "Signing in…",
+    creating: "Creating account…",
+    signupSent: "We sent you a confirmation email. Open it to activate your account and return to the store.",
+    magicSent: "If that email is valid, a sign-in link will arrive in a few seconds. Check spam too.",
+    emailRequired: "Enter your email address.",
+    passwordRequired: "Enter your password.",
+    passwordShort: "Use a password with at least 8 characters.",
+    passwordMismatch: "Passwords don't match.",
+    termsConsent: "I agree to the Terms of Service and Privacy Policy",
+    invalidCredentials: "Invalid email or password.",
+    emailUnconfirmed: "Confirm your email before signing in. Check your inbox.",
+    rateLimited: "Too many attempts. Wait a few minutes and try again.",
+    invalidEmail: "Enter a valid email address.",
+    emailNotAuthorized: "We couldn't send email to that address right now. Try another email.",
+    loginFailed: "We couldn't sign you in. Please try again in a moment.",
+    signupFailed: "We couldn't create the account. If you already have one, sign in or reset your password.",
+    linkFailed: "We couldn't send the link. Please try again in a moment.",
+    oauthFailed: "We couldn't connect to that provider. Please try again.",
+    unexpected: "Something went wrong. Please try again.",
+    github: "Continue with GitHub",
+  },
+} as const;
+
+function errorDetail(error: AuthError): string {
+  return `${error.message} ${error.code ?? ""} ${error.status ?? ""}`.toLowerCase();
+}
+
+function isRateLimited(error: AuthError, detail: string): boolean {
+  return error.status === 429 || detail.includes("rate");
+}
+
 export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "signup" }) {
   const { t, lang } = useLanguage();
+  const copy = authCopy[lang];
+  const { user, loading: authLoading, signOut } = useAuth();
+  const { data: providers } = useAuthProviders();
   const passwordId = useId();
-  const [status, setStatus] = useState("");
-  const unavailable = () =>
-    setStatus(
-      lang === "es"
-        ? "El acceso a cuentas todavía no está disponible. Puedes seguir explorando la tienda."
-        : "Account access is not available yet. You can continue browsing the store.",
-    );
+  const termsId = useId();
   const [activeIndex, setActiveIndex] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
+  const [view, setView] = useState<"main" | "forgot">("main");
+  const [status, setStatus] = useState<AuthStatus>(null);
+  const [busyAction, setBusyAction] = useState<BusyAction>(null);
 
   const isSignup = mode === "signup";
   const title = isSignup ? t.signup.title : t.login.title;
   const subtitle = isSignup ? t.signup.subtitle : t.login.subtitle;
+  const signedIn = !authLoading && Boolean(user);
+  const busy = busyAction !== null;
+
+  const enabledProviders: SocialProvider[] = (
+    ["google", "apple", "github"] as const
+  ).filter((provider) => Boolean(providers?.[provider]));
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -77,6 +187,200 @@ export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "
   const openLegal = (id: string) => {
     document.getElementById(`legal-${id}`)?.click();
   };
+
+  const handleOAuth = async (provider: SocialProvider) => {
+    if (busy) return;
+    setBusyAction("oauth");
+    setStatus(null);
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: {
+          redirectTo: authRedirectUrl(),
+          ...(provider === "google" ? { queryParams: { prompt: "select_account" } } : {}),
+        },
+      });
+      if (error) {
+        setStatus({ tone: "error", message: copy.oauthFailed });
+        setBusyAction(null);
+      }
+    } catch {
+      setStatus({ tone: "error", message: copy.oauthFailed });
+      setBusyAction(null);
+    }
+  };
+
+  const handleForgot = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const email = String(new FormData(event.currentTarget).get("email") ?? "").trim().toLowerCase();
+    if (!email) {
+      setStatus({ tone: "error", message: copy.emailRequired });
+      return;
+    }
+    setBusyAction("forgot");
+    setStatus(null);
+    try {
+      rememberNextPath("/reset-password");
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: authRedirectUrl(),
+      });
+      if (error) {
+        const detail = errorDetail(error);
+        setStatus({
+          tone: "error",
+          message: isRateLimited(error, detail)
+            ? copy.rateLimited
+            : detail.includes("invalid") && detail.includes("email")
+              ? copy.invalidEmail
+              : copy.linkFailed,
+        });
+      } else {
+        setStatus({ tone: "success", message: copy.forgotSent });
+      }
+    } catch {
+      setStatus({ tone: "error", message: copy.unexpected });
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (busy) return;
+    const form = event.currentTarget;
+    const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    const intent = submitter?.value === "magic" ? "magic" : "password";
+    const data = new FormData(form);
+    const email = String(data.get("email") ?? "").trim().toLowerCase();
+
+    if (!email) {
+      setStatus({ tone: "error", message: copy.emailRequired });
+      return;
+    }
+
+    if (intent === "magic") {
+      setBusyAction("magic");
+      setStatus(null);
+      try {
+        const { error } = await supabase.auth.signInWithOtp({
+          email,
+          options: { emailRedirectTo: authRedirectUrl(), shouldCreateUser: true },
+        });
+        if (error) {
+          const detail = errorDetail(error);
+          setStatus({
+            tone: "error",
+            message: isRateLimited(error, detail)
+              ? copy.rateLimited
+              : detail.includes("email_address_invalid") || detail.includes("invalid format")
+                ? copy.invalidEmail
+                : detail.includes("not_authorized") || detail.includes("not authorized")
+                  ? copy.emailNotAuthorized
+                  : copy.linkFailed,
+          });
+        } else {
+          setStatus({ tone: "success", message: copy.magicSent });
+        }
+      } catch {
+        setStatus({ tone: "error", message: copy.unexpected });
+      } finally {
+        setBusyAction(null);
+      }
+      return;
+    }
+
+    const password = String(data.get("password") ?? "");
+    if (!password) {
+      setStatus({ tone: "error", message: copy.passwordRequired });
+      return;
+    }
+
+    if (isSignup) {
+      if (password.length < 8) {
+        setStatus({ tone: "error", message: copy.passwordShort });
+        return;
+      }
+      if (password !== String(data.get("confirmPassword") ?? "")) {
+        setStatus({ tone: "error", message: copy.passwordMismatch });
+        return;
+      }
+      setBusyAction("password");
+      setStatus(null);
+      try {
+        const { data: result, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            emailRedirectTo: authRedirectUrl(),
+            data: {
+              first_name: String(data.get("firstName") ?? "").trim(),
+              last_name: String(data.get("lastName") ?? "").trim(),
+            },
+          },
+        });
+        if (error) {
+          const detail = errorDetail(error);
+          setStatus({
+            tone: "error",
+            message: isRateLimited(error, detail)
+              ? copy.rateLimited
+              : detail.includes("password")
+                ? copy.passwordShort
+                : detail.includes("invalid") && detail.includes("email")
+                  ? copy.invalidEmail
+                  : detail.includes("not_authorized") || detail.includes("not authorized")
+                    ? copy.emailNotAuthorized
+                    : copy.signupFailed,
+          });
+        } else if (result.session) {
+          window.location.replace(consumeNextPath());
+          return;
+        } else {
+          setStatus({ tone: "success", message: copy.signupSent });
+        }
+      } catch {
+        setStatus({ tone: "error", message: copy.unexpected });
+      } finally {
+        setBusyAction(null);
+      }
+      return;
+    }
+
+    setBusyAction("password");
+    setStatus(null);
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) {
+        const detail = errorDetail(error);
+        setStatus({
+          tone: "error",
+          message: isRateLimited(error, detail)
+            ? copy.rateLimited
+            : detail.includes("not confirmed") || detail.includes("not_confirmed")
+              ? copy.emailUnconfirmed
+              : detail.includes("invalid") && detail.includes("email")
+                ? copy.invalidEmail
+                : detail.includes("credentials")
+                  ? copy.invalidCredentials
+                  : copy.loginFailed,
+        });
+      } else {
+        window.location.replace(consumeNextPath());
+        return;
+      }
+    } catch {
+      setStatus({ tone: "error", message: copy.unexpected });
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const statusColor =
+    status?.tone === "error"
+      ? "color-mix(in oklab, var(--vintage-red), #fff 46%)"
+      : status?.tone === "success"
+        ? "var(--vintage-paper)"
+        : "var(--vintage-fog)";
 
   return (
     <div
@@ -165,191 +469,376 @@ export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "
             {lang === "es" ? "Volver a la tienda" : "Back to store"}
           </a>
 
-          {/* Eyebrow */}
-          <p
-            className="mb-2 text-[10px] uppercase tracking-[0.12em]"
-            style={{ color: "var(--vintage-fog)" }}
-          >
-            {t.authPanel.eyebrow}
-          </p>
-
-          {/* Title */}
-          <h1
-            className="mb-4 text-[32px] leading-tight font-extrabold uppercase tracking-tight"
-            style={{ color: "var(--vintage-paper)" }}
-          >
-            {title}
-          </h1>
-
-          {/* Subtitle */}
-          <p
-            className="mb-6 text-[11px] uppercase tracking-[0.06em] leading-relaxed"
-            style={{ color: "var(--vintage-fog)" }}
-          >
-            {subtitle}
-          </p>
-
-          {/* Social */}
-          <div className="auth-live__social">
-            <SocialBtn onClick={unavailable} icon={<GoogleIcon />} label={t.login.google} />
-            <SocialBtn onClick={unavailable} icon={<AppleIcon />} label={t.login.apple} />
-          </div>
-
-          {/* Divider */}
-          <div className="my-5 flex items-center gap-4">
-            <div className="h-px flex-1" style={{ background: "var(--vintage-line)" }} />
-            <span className="text-xs" style={{ color: "var(--vintage-line)" }}>
-              {t.login.or}
-            </span>
-            <div className="h-px flex-1" style={{ background: "var(--vintage-line)" }} />
-          </div>
-
-          {/* Form */}
-          <form
-            className="space-y-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              unavailable();
-            }}
-          >
-            {isSignup && (
-              <div className="auth-live__names">
-                <Field label={t.signup.firstName} type="text" />
-                <Field label={t.signup.lastName} type="text" />
-              </div>
-            )}
-
-            <Field label={isSignup ? t.signup.email : t.login.email} type="email" />
-
-            {/* Password with eye */}
-            <div>
-              <label
-                htmlFor={passwordId}
-                className="mb-1.5 block text-[11px] font-medium tracking-wide"
+          {signedIn ? (
+            <>
+              <p
+                className="mb-2 text-[10px] uppercase tracking-[0.12em]"
                 style={{ color: "var(--vintage-fog)" }}
               >
-                {isSignup ? t.signup.password : t.login.password}
-              </label>
-              <div className="relative">
-                <input
-                  id={passwordId}
-                  required
-                  autoComplete={isSignup ? "new-password" : "current-password"}
-                  type={showPassword ? "text" : "password"}
-                  className="h-11 w-full rounded-lg border px-4 pr-11 text-sm outline-none transition-colors focus:border-[#666]"
-                  style={{
-                    borderColor: "var(--vintage-line)",
-                    background: "transparent",
-                    color: "var(--vintage-paper)",
-                  }}
-                />
+                {t.authPanel.eyebrow}
+              </p>
+              <h1
+                className="mb-4 text-[32px] leading-tight font-extrabold uppercase tracking-tight"
+                style={{ color: "var(--vintage-paper)" }}
+              >
+                {copy.signedInTitle}
+              </h1>
+              <p
+                className="mb-6 text-[13px] leading-relaxed"
+                style={{ color: "var(--vintage-fog)" }}
+              >
+                {copy.signedInAs(user?.email ?? copy.account)}
+              </p>
+              <div className="auth-live__actions">
+                <a
+                  href="/"
+                  className="auth-live__primary-link"
+                  style={{ background: "var(--vintage-red)", color: "var(--vintage-paper)" }}
+                >
+                  {copy.continueShopping}
+                </a>
+                <a
+                  href="/shop?favorites=true"
+                  className="auth-live__secondary-link"
+                  style={{ borderColor: "var(--vintage-line)", color: "var(--vintage-paper)" }}
+                >
+                  {copy.favorites}
+                </a>
                 <Button
                   variant="editorial"
                   size="editorial"
                   type="button"
-                  className="absolute right-4 top-1/2 -translate-y-1/2 transition-colors hover:opacity-70"
-                  style={{ color: "var(--vintage-fog)" }}
-                  aria-label={
-                    lang === "es"
-                      ? showPassword
-                        ? "Ocultar contraseña"
-                        : "Mostrar contraseña"
-                      : showPassword
-                        ? "Hide password"
-                        : "Show password"
-                  }
-                  aria-pressed={showPassword}
-                  onClick={() => setShowPassword(!showPassword)}
+                  className="auth-live__secondary-link"
+                  style={{ borderColor: "var(--vintage-line)", color: "var(--vintage-paper)" }}
+                  onClick={() => void signOut()}
                 >
-                  {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                  {copy.signOut}
                 </Button>
               </div>
-            </div>
-
-            {isSignup && (
-              <Field label={t.signup.confirmPassword} type={showPassword ? "text" : "password"} />
-            )}
-
-            {!isSignup && (
-              <div
-                className="flex items-center justify-between text-xs"
+            </>
+          ) : view === "forgot" ? (
+            <>
+              <p
+                className="mb-2 text-[10px] uppercase tracking-[0.12em]"
                 style={{ color: "var(--vintage-fog)" }}
               >
-                <Check>{t.login.remember}</Check>
-                <a
-                  href="/help#contact"
-                  className="underline underline-offset-2 hover:opacity-80"
+                {t.authPanel.eyebrow}
+              </p>
+              <h1
+                className="mb-4 text-[32px] leading-tight font-extrabold uppercase tracking-tight"
+                style={{ color: "var(--vintage-paper)" }}
+              >
+                {copy.forgotTitle}
+              </h1>
+              <p
+                className="mb-6 text-[11px] uppercase tracking-[0.06em] leading-relaxed"
+                style={{ color: "var(--vintage-fog)" }}
+              >
+                {copy.forgotSubtitle}
+              </p>
+              <form className="space-y-3" onSubmit={handleForgot}>
+                <Field
+                  label={t.login.email}
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  disabled={busy}
+                />
+                <Button
+                  variant="editorial"
+                  size="editorial"
+                  type="submit"
+                  disabled={busy}
+                  className="mt-4 flex h-12 w-full items-center justify-center rounded-lg text-base font-semibold transition-colors duration-300 disabled:opacity-60"
+                  style={{ background: "var(--vintage-red)", color: "var(--vintage-paper)" }}
+                >
+                  {busyAction === "forgot" ? copy.forgotBusy : copy.forgotCta}
+                </Button>
+              </form>
+              {status && (
+                <p className="auth-live__status" role={status.tone === "error" ? "alert" : "status"} style={{ color: statusColor }}>
+                  {status.message}
+                </p>
+              )}
+              <button
+                type="button"
+                className="mt-6 text-left text-xs underline underline-offset-2 hover:opacity-80"
+                style={{ color: "var(--vintage-paper)" }}
+                onClick={() => {
+                  setView("main");
+                  setStatus(null);
+                }}
+              >
+                {copy.forgotBack}
+              </button>
+            </>
+          ) : (
+            <>
+              {/* Eyebrow */}
+              <p
+                className="mb-2 text-[10px] uppercase tracking-[0.12em]"
+                style={{ color: "var(--vintage-fog)" }}
+              >
+                {t.authPanel.eyebrow}
+              </p>
+
+              {/* Title */}
+              <h1
+                className="mb-4 text-[32px] leading-tight font-extrabold uppercase tracking-tight"
+                style={{ color: "var(--vintage-paper)" }}
+              >
+                {title}
+              </h1>
+
+              {/* Subtitle */}
+              <p
+                className="mb-6 text-[11px] uppercase tracking-[0.06em] leading-relaxed"
+                style={{ color: "var(--vintage-fog)" }}
+              >
+                {subtitle}
+              </p>
+
+              {enabledProviders.length > 0 && (
+                <>
+                  <div className="auth-live__social">
+                    {enabledProviders.map((provider) => (
+                      <SocialBtn
+                        key={provider}
+                        disabled={busy}
+                        onClick={() => void handleOAuth(provider)}
+                        icon={
+                          provider === "google" ? (
+                            <GoogleIcon />
+                          ) : provider === "apple" ? (
+                            <AppleIcon />
+                          ) : (
+                            <Github size={16} aria-hidden="true" />
+                          )
+                        }
+                        label={
+                          provider === "google"
+                            ? t.login.google
+                            : provider === "apple"
+                              ? t.login.apple
+                              : copy.github
+                        }
+                      />
+                    ))}
+                  </div>
+
+                  <div className="my-5 flex items-center gap-4">
+                    <div className="h-px flex-1" style={{ background: "var(--vintage-line)" }} />
+                    <span className="text-xs" style={{ color: "var(--vintage-line)" }}>
+                      {copy.or}
+                    </span>
+                    <div className="h-px flex-1" style={{ background: "var(--vintage-line)" }} />
+                  </div>
+                </>
+              )}
+
+              <form className="space-y-3" onSubmit={handleSubmit} noValidate={false}>
+                {isSignup && (
+                  <div className="auth-live__names">
+                    <Field
+                      label={t.signup.firstName}
+                      name="firstName"
+                      autoComplete="given-name"
+                      maxLength={80}
+                      disabled={busy}
+                    />
+                    <Field
+                      label={t.signup.lastName}
+                      name="lastName"
+                      autoComplete="family-name"
+                      maxLength={80}
+                      disabled={busy}
+                    />
+                  </div>
+                )}
+
+                <Field
+                  label={isSignup ? t.signup.email : t.login.email}
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  maxLength={254}
+                  disabled={busy}
+                />
+
+                {/* Password with eye */}
+                <div>
+                  <label
+                    htmlFor={passwordId}
+                    className="mb-1.5 block text-[11px] font-medium tracking-wide"
+                    style={{ color: "var(--vintage-fog)" }}
+                  >
+                    {isSignup ? t.signup.password : t.login.password}
+                  </label>
+                  <div className="relative">
+                    <input
+                      id={passwordId}
+                      name="password"
+                      required
+                      minLength={isSignup ? 8 : undefined}
+                      maxLength={200}
+                      autoComplete={isSignup ? "new-password" : "current-password"}
+                      type={showPassword ? "text" : "password"}
+                      disabled={busy}
+                      className="h-11 w-full rounded-lg border px-4 pr-11 text-sm outline-none transition-colors focus:border-[#666]"
+                      style={{
+                        borderColor: "var(--vintage-line)",
+                        background: "transparent",
+                        color: "var(--vintage-paper)",
+                      }}
+                    />
+                    <Button
+                      variant="editorial"
+                      size="editorial"
+                      type="button"
+                      className="absolute right-4 top-1/2 -translate-y-1/2 transition-colors hover:opacity-70"
+                      style={{ color: "var(--vintage-fog)" }}
+                      aria-label={
+                        lang === "es"
+                          ? showPassword
+                            ? "Ocultar contraseña"
+                            : "Mostrar contraseña"
+                          : showPassword
+                            ? "Hide password"
+                            : "Show password"
+                      }
+                      aria-pressed={showPassword}
+                      onClick={() => setShowPassword(!showPassword)}
+                    >
+                      {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    </Button>
+                  </div>
+                </div>
+
+                {isSignup && (
+                  <Field
+                    label={t.signup.confirmPassword}
+                    name="confirmPassword"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    minLength={8}
+                    maxLength={200}
+                    disabled={busy}
+                  />
+                )}
+
+                {isSignup ? (
+                  <div className="auth-live__consent">
+                    <input
+                      id={termsId}
+                      name="terms"
+                      type="checkbox"
+                      required
+                      disabled={busy}
+                      aria-label={copy.termsConsent}
+                    />
+                    <div>
+                      {t.signup.agree}{" "}
+                      <button
+                        type="button"
+                        className="underline underline-offset-2 hover:opacity-80"
+                        style={{ color: "var(--vintage-paper)" }}
+                        onClick={() => openLegal("terms")}
+                      >
+                        {t.signup.terms}
+                      </button>{" "}
+                      {t.signup.and}{" "}
+                      <button
+                        type="button"
+                        className="underline underline-offset-2 hover:opacity-80"
+                        style={{ color: "var(--vintage-paper)" }}
+                        onClick={() => openLegal("privacy")}
+                      >
+                        {t.signup.privacy}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div
+                    className="flex items-center justify-end text-xs"
+                    style={{ color: "var(--vintage-fog)" }}
+                  >
+                    <button
+                      type="button"
+                      className="underline underline-offset-2 hover:opacity-80"
+                      style={{ color: "var(--vintage-paper)" }}
+                      onClick={() => {
+                        setView("forgot");
+                        setStatus(null);
+                      }}
+                    >
+                      {copy.forgot}
+                    </button>
+                  </div>
+                )}
+
+                <Button
+                  variant="editorial"
+                  size="editorial"
+                  type="submit"
+                  name="intent"
+                  value="password"
+                  disabled={busy}
+                  className="mt-4 flex h-12 w-full items-center justify-center rounded-lg text-base font-semibold transition-colors duration-300 disabled:opacity-60"
+                  style={{ background: "var(--vintage-red)", color: "var(--vintage-paper)" }}
+                >
+                  {busyAction === "password"
+                    ? isSignup
+                      ? copy.creating
+                      : copy.signingIn
+                    : isSignup
+                      ? t.signup.cta
+                      : t.login.cta}
+                </Button>
+
+                <Button
+                  variant="editorial"
+                  size="editorial"
+                  type="submit"
+                  name="intent"
+                  value="magic"
+                  formNoValidate
+                  disabled={busy}
+                  className="auth-live__magic"
                   style={{ color: "var(--vintage-paper)" }}
                 >
-                  {t.login.forgot}
+                  {busyAction === "magic" ? copy.magicBusy : copy.magic}
+                </Button>
+                <p
+                  className="text-center text-[11px] leading-relaxed"
+                  style={{ color: "var(--vintage-fog)" }}
+                >
+                  {copy.magicHint}
+                </p>
+              </form>
+
+              {status && (
+                <p
+                  className="auth-live__status"
+                  role={status.tone === "error" ? "alert" : "status"}
+                  style={{ color: statusColor }}
+                >
+                  {status.message}
+                </p>
+              )}
+
+              {/* Switch */}
+              <p className="mt-6 text-center text-xs" style={{ color: "var(--vintage-fog)" }}>
+                {isSignup ? t.signup.hasAccount : t.login.noAccount}{" "}
+                <a
+                  href={isSignup ? "/login" : "/signup"}
+                  className="font-bold underline underline-offset-2 hover:opacity-80"
+                  style={{ color: "var(--vintage-paper)" }}
+                >
+                  {isSignup ? t.signup.loginLink : t.login.signupLink}
                 </a>
-              </div>
-            )}
-
-            {isSignup && (
-              <div className="pt-1 text-xs leading-5" style={{ color: "var(--vintage-fog)" }}>
-                <Check>
-                  {t.signup.agree}{" "}
-                  <Button
-                    variant="editorial"
-                    size="editorial"
-                    type="button"
-                    onClick={() => openLegal("terms")}
-                    className="font-medium underline underline-offset-2 hover:opacity-80"
-                    style={{ color: "var(--vintage-paper)" }}
-                  >
-                    {t.signup.terms}
-                  </Button>{" "}
-                  {t.signup.and}{" "}
-                  <Button
-                    variant="editorial"
-                    size="editorial"
-                    type="button"
-                    onClick={() => openLegal("privacy")}
-                    className="font-medium underline underline-offset-2 hover:opacity-80"
-                    style={{ color: "var(--vintage-paper)" }}
-                  >
-                    {t.signup.privacy}
-                  </Button>
-                </Check>
-              </div>
-            )}
-
-            <Button
-              variant="editorial"
-              size="editorial"
-              type="submit"
-              className="mt-4 flex h-12 w-full items-center justify-center rounded-lg text-base font-semibold transition-colors duration-300"
-              style={{ background: "var(--vintage-red)", color: "var(--vintage-paper)" }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.background =
-                  "color-mix(in oklab, var(--vintage-red), #fff 18%)";
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background = "var(--vintage-red)";
-              }}
-            >
-              {isSignup ? t.signup.cta : t.login.cta}
-            </Button>
-          </form>
-
-          {status && (
-            <p className="auth-live__status" role="status">
-              {status}
-            </p>
+              </p>
+            </>
           )}
-
-          {/* Switch */}
-          <p className="mt-6 text-center text-xs" style={{ color: "var(--vintage-fog)" }}>
-            {isSignup ? t.signup.hasAccount : t.login.noAccount}{" "}
-            <a
-              href={isSignup ? "/login" : "/signup"}
-              className="font-bold underline underline-offset-2 hover:opacity-80"
-              style={{ color: "var(--vintage-paper)" }}
-            >
-              {isSignup ? t.signup.loginLink : t.login.signupLink}
-            </a>
-          </p>
         </div>
       </div>
     </div>
@@ -362,10 +851,12 @@ function SocialBtn({
   icon,
   label,
   onClick,
+  disabled,
 }: {
   icon: ReactNode;
   label: string;
   onClick: () => void;
+  disabled?: boolean;
 }) {
   return (
     <Button
@@ -373,7 +864,8 @@ function SocialBtn({
       size="editorial"
       type="button"
       onClick={onClick}
-      className="auth-live__social-button"
+      disabled={disabled}
+      className="auth-live__social-button disabled:opacity-60"
       style={{
         borderColor: "var(--vintage-line)",
         background: "transparent",
@@ -386,7 +878,25 @@ function SocialBtn({
   );
 }
 
-function Field({ label, type = "text" }: { label: string; type?: string }) {
+function Field({
+  label,
+  name,
+  type = "text",
+  autoComplete,
+  required = true,
+  minLength,
+  maxLength,
+  disabled,
+}: {
+  label: string;
+  name: string;
+  type?: string;
+  autoComplete?: string;
+  required?: boolean;
+  minLength?: number;
+  maxLength?: number;
+  disabled?: boolean;
+}) {
   const id = useId();
   return (
     <div>
@@ -399,9 +909,14 @@ function Field({ label, type = "text" }: { label: string; type?: string }) {
       </label>
       <input
         id={id}
-        required
-        autoComplete={type === "email" ? "email" : type === "password" ? "new-password" : "on"}
+        name={name}
         type={type}
+        required={required}
+        minLength={minLength}
+        maxLength={maxLength}
+        disabled={disabled}
+        autoComplete={autoComplete}
+        spellCheck={type === "email" ? false : undefined}
         className="h-11 w-full rounded-lg border px-4 text-sm outline-none transition-colors focus:border-[#666]"
         style={{
           borderColor: "var(--vintage-line)",
@@ -410,34 +925,6 @@ function Field({ label, type = "text" }: { label: string; type?: string }) {
         }}
       />
     </div>
-  );
-}
-
-function Check({ children }: { children: ReactNode }) {
-  return (
-    <label className="flex items-center gap-2 cursor-pointer select-none">
-      <span className="relative size-3.5 shrink-0">
-        <input
-          type="checkbox"
-          className="peer size-full appearance-none rounded-[3px] border checked:bg-current"
-          style={{ borderColor: "var(--vintage-line)", background: "transparent" }}
-        />
-        <svg
-          viewBox="0 0 12 12"
-          className="pointer-events-none absolute inset-0 hidden size-full p-px text-white peer-checked:block"
-          fill="none"
-        >
-          <path
-            d="M3 6.2 5 8.1 9 3.9"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </span>
-      <span style={{ color: "var(--vintage-fog)" }}>{children}</span>
-    </label>
   );
 }
 

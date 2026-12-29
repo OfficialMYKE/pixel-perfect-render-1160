@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { useQuery } from "@tanstack/react-query";
 import { products, type Product } from "@/lib/products";
 import { publicCatalogQueryOptions } from "@/lib/catalog-data";
+import { useAuth } from "@/lib/auth";
 
 export interface CartLine {
   slug: string;
@@ -20,13 +21,13 @@ interface CartContextValue {
   detailedLines: Array<{ line: CartLine; product: Product }>;
 }
 
-const STORAGE_KEY = "avnyc-cart";
+const STORAGE_PREFIX = "avnyc-cart";
 
 const CartContext = createContext<CartContextValue | null>(null);
 
-function readStored(): CartLine[] {
+function readStored(storageKey: string): CartLine[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(storageKey);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -45,37 +46,52 @@ function readStored(): CartLine[] {
 }
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
+  const { user, loading: authLoading } = useAuth();
   const [lines, setLines] = useState<CartLine[]>([]);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const { data: catalog } = useQuery(publicCatalogQueryOptions());
+  const storageKey = user ? `${STORAGE_PREFIX}:${user.id}` : null;
 
   useEffect(() => {
-    setLines(readStored());
-  }, []);
+    if (authLoading) return;
+    if (!storageKey) {
+      setLines([]);
+      setLoadedKey(null);
+      return;
+    }
+    setLines(readStored(storageKey));
+    setLoadedKey(storageKey);
+  }, [authLoading, storageKey]);
 
   useEffect(() => {
+    if (authLoading || !storageKey || loadedKey !== storageKey) return;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(lines));
+      localStorage.setItem(storageKey, JSON.stringify(lines));
     } catch {
       // storage full or unavailable — ignore
     }
-  }, [lines]);
+  }, [lines, authLoading, storageKey, loadedKey]);
 
-  const add = useCallback((slug: string, size: string, qty = 1) => {
-    setLines((prev) => {
-      const idx = prev.findIndex((l) => l.slug === slug && l.size === size);
-      if (idx >= 0 && prev[idx]) {
-        const current = prev[idx];
-        const next = [...prev];
-        next[idx] = {
-          slug: current.slug,
-          size: current.size,
-          qty: Math.min(99, current.qty + qty),
-        };
-        return next;
-      }
-      return [...prev, { slug, size, qty }];
-    });
-  }, []);
+  const add = useCallback(
+    (slug: string, size: string, qty = 1) => {
+      if (!user) return;
+      setLines((prev) => {
+        const idx = prev.findIndex((l) => l.slug === slug && l.size === size);
+        if (idx >= 0 && prev[idx]) {
+          const current = prev[idx];
+          const next = [...prev];
+          next[idx] = {
+            slug: current.slug,
+            size: current.size,
+            qty: Math.min(99, current.qty + qty),
+          };
+          return next;
+        }
+        return [...prev, { slug, size, qty }];
+      });
+    },
+    [user],
+  );
 
   const setQty = useCallback((slug: string, size: string, qty: number) => {
     setLines((prev) => {

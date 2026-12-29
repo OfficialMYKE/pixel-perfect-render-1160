@@ -1,7 +1,46 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/lib/i18n";
+
+const CONSENT_KEY = "avnyc-cookie-consent";
+const PREFS_KEY = "avnyc-cookie-prefs";
+const TAB_FLAG = "avnyc-cookie-consent";
+
+function readCookie(name: string): string | null {
+  if (typeof document === "undefined") return null;
+  for (const part of document.cookie.split(";")) {
+    const [rawName, ...rest] = part.trim().split("=");
+    if (rawName === name) return decodeURIComponent(rest.join("="));
+  }
+  return null;
+}
+
+function readTabFlag(): boolean {
+  try {
+    return window.name.split("|").includes(TAB_FLAG);
+  } catch {
+    return false;
+  }
+}
+
+function writeTabFlag() {
+  try {
+    if (readTabFlag()) return;
+    window.name = window.name ? `${window.name}|${TAB_FLAG}` : TAB_FLAG;
+  } catch {
+    /* A blocked window.name should not stop consent from being saved. */
+  }
+}
+
+function hasStoredConsent(): boolean {
+  try {
+    if (localStorage.getItem(CONSENT_KEY)) return true;
+  } catch {
+    /* Some embedded previews block localStorage; fall back to cookies. */
+  }
+  return readCookie(CONSENT_KEY) === "1" || readTabFlag();
+}
 
 const cookieText = {
   en: {
@@ -46,26 +85,59 @@ export default function CookieBanner() {
   const [showPrefs, setShowPrefs] = useState(false);
   const [analytics, setAnalytics] = useState(true);
   const [marketing, setMarketing] = useState(false);
+  const decidedRef = useRef(false);
+  const timersRef = useRef<number[]>([]);
 
   useEffect(() => {
-    if (localStorage.getItem("avnyc-cookie-consent")) return;
+    if (hasStoredConsent()) {
+      decidedRef.current = true;
+      return;
+    }
 
-    const show = () => setVisible(true);
+    const show = () => {
+      if (decidedRef.current) return;
+      setVisible(true);
+    };
     const timer = window.setTimeout(show, 1200);
-    const onHero = () => window.setTimeout(show, 400);
+    const heroTimerRef: { current: number | undefined } = { current: undefined };
+    const onHero = () => {
+      if (decidedRef.current) return;
+      heroTimerRef.current = window.setTimeout(show, 400);
+    };
+    timersRef.current = [timer];
     window.addEventListener("hero-collapsed", onHero);
+    const timers = timersRef.current;
 
     return () => {
       window.clearTimeout(timer);
+      if (heroTimerRef.current) window.clearTimeout(heroTimerRef.current);
       window.removeEventListener("hero-collapsed", onHero);
+      timers.length = 0;
     };
   }, []);
 
   const save = (prefs: { analytics: boolean; marketing: boolean }) => {
-    localStorage.setItem("avnyc-cookie-consent", "true");
-    localStorage.setItem("avnyc-cookie-prefs", JSON.stringify(prefs));
+    decidedRef.current = true;
     setVisible(false);
     setShowPrefs(false);
+
+    try {
+      localStorage.setItem(CONSENT_KEY, "true");
+      localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+    } catch {
+      /* Cookie and tab-level fallbacks still keep the banner dismissed. */
+    }
+
+    try {
+      const secure = window.location.protocol === "https:" ? "; Secure" : "";
+      const payload = encodeURIComponent(JSON.stringify(prefs));
+      document.cookie = `${CONSENT_KEY}=1; Max-Age=31536000; Path=/; SameSite=Lax${secure}`;
+      document.cookie = `${PREFS_KEY}=${payload}; Max-Age=31536000; Path=/; SameSite=Lax${secure}`;
+    } catch {
+      /* Storage is unavailable; the banner stays dismissed for this session. */
+    }
+
+    writeTabFlag();
   };
 
   const acceptAll = () => save({ analytics: true, marketing: true });

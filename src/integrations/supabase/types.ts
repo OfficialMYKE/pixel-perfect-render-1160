@@ -14,6 +14,25 @@ export type Database = {
   }
   public: {
     Tables: {
+      favorites: {
+        Row: {
+          created_at: string
+          product_slug: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          product_slug: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          product_slug?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       inventory_products: {
         Row: {
           brand: string

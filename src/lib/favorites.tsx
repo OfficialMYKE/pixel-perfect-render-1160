@@ -1,38 +1,107 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/lib/auth";
 
-const FavoritesContext = createContext<{ slugs: string[]; toggle: (slug: string) => void }>({
+interface FavoritesContextValue {
+  slugs: string[];
+  loading: boolean;
+  pending: ReadonlySet<string>;
+  toggle: (slug: string) => Promise<void>;
+}
+
+const FavoritesContext = createContext<FavoritesContextValue>({
   slugs: [],
-  toggle: () => undefined,
+  loading: false,
+  pending: new Set(),
+  toggle: async () => undefined,
 });
 
+function isDuplicate(error: { code?: string } | null): boolean {
+  return error?.code === "23505";
+}
+
 export function FavoritesProvider({ children }: { children: ReactNode }) {
+  const { user, loading: authLoading } = useAuth();
   const [slugs, setSlugs] = useState<string[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [pending, setPending] = useState<Set<string>>(() => new Set());
+
   useEffect(() => {
-    try {
-      const saved: unknown = JSON.parse(localStorage.getItem("avnyc-favorites") ?? "[]");
-      if (Array.isArray(saved))
-        setSlugs(saved.filter((value): value is string => typeof value === "string"));
-    } catch {
-      /* Storage may be unavailable in private browsing. */
+    if (authLoading) return;
+    if (!user) {
+      setSlugs([]);
+      setPending(new Set());
+      setLoading(false);
+      return;
     }
-    setLoaded(true);
-  }, []);
-  useEffect(() => {
-    if (!loaded) return;
-    try {
-      localStorage.setItem("avnyc-favorites", JSON.stringify(slugs));
-    } catch {
-      /* Keep session favorites usable. */
-    }
-  }, [slugs, loaded]);
-  const toggle = (slug: string) =>
-    setSlugs((current) =>
-      current.includes(slug) ? current.filter((item) => item !== slug) : [...current, slug],
-    );
-  return (
-    <FavoritesContext.Provider value={{ slugs, toggle }}>{children}</FavoritesContext.Provider>
+
+    let active = true;
+    const userId = user.id;
+    setLoading(true);
+    void supabase
+      .from("favorites")
+      .select("product_slug")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .then(({ data, error }) => {
+        if (!active) return;
+        setSlugs(error ? [] : (data ?? []).map((row) => row.product_slug));
+        setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [user, authLoading]);
+
+  const toggle = useCallback(
+    async (slug: string) => {
+      if (!user || pending.has(slug)) return;
+      const userId = user.id;
+      const wasSaved = slugs.includes(slug);
+
+      setSlugs((current) =>
+        wasSaved ? current.filter((item) => item !== slug) : [...current, slug],
+      );
+      setPending((current) => new Set(current).add(slug));
+
+      const rollback = () =>
+        setSlugs((current) =>
+          wasSaved
+            ? current.includes(slug)
+              ? current
+              : [...current, slug]
+            : current.filter((item) => item !== slug),
+        );
+
+      try {
+        const { error } = wasSaved
+          ? await supabase
+              .from("favorites")
+              .delete()
+              .eq("user_id", userId)
+              .eq("product_slug", slug)
+          : await supabase.from("favorites").insert({ user_id: userId, product_slug: slug });
+        if (error && !isDuplicate(error)) rollback();
+      } catch {
+        rollback();
+      } finally {
+        setPending((current) => {
+          const next = new Set(current);
+          next.delete(slug);
+          return next;
+        });
+      }
+    },
+    [user, slugs, pending],
   );
+
+  const value = useMemo<FavoritesContextValue>(
+    () => ({ slugs, loading, pending, toggle }),
+    [slugs, loading, pending, toggle],
+  );
+
+  return <FavoritesContext.Provider value={value}>{children}</FavoritesContext.Provider>;
 }
 
 export const useFavorites = () => useContext(FavoritesContext);

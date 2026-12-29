@@ -3,6 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { Heart, Menu, Search, ShoppingBag, X } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
+import { useAuth } from "@/lib/auth";
+import { rememberNextPath } from "@/lib/auth-redirect";
 import { useCart } from "@/lib/cart";
 import { useFavorites } from "@/lib/favorites";
 import { getSubsForCategory, searchProducts, type Product } from "@/lib/products";
@@ -91,6 +93,7 @@ function getNavItems(t: NavTranslations, lang: CatalogLang, catalog: Product[]):
 
 export default function VintageNavbar() {
   const { t, lang } = useLanguage();
+  const { user, loading: authLoading, signOut } = useAuth();
   const { count } = useCart();
   const { slugs: favoriteSlugs } = useFavorites();
   const catalog = useCatalog();
@@ -111,6 +114,14 @@ export default function VintageNavbar() {
 
   const results = useMemo(() => searchProducts(query, catalog), [query, catalog]);
   const pathname = location.pathname;
+  const accountName = user
+    ? String(
+        user.user_metadata?.["first_name"] ||
+          user.user_metadata?.["full_name"] ||
+          user.email?.split("@")[0] ||
+          (lang === "es" ? "Cuenta" : "Account"),
+      )
+    : "";
 
   const isItemActive = (item: NavItem) => {
     if (item.url === "/shop") return pathname === "/shop";
@@ -309,16 +320,33 @@ export default function VintageNavbar() {
             >
               <Search size={18} strokeWidth={1.5} />
             </Button>
-            <Link
-              to="/shop"
-              search={{ favorites: true }}
+            <Button
+              variant="editorial"
+              size="editorial"
               className="vn__icon vn__favorites"
               aria-label={
                 lang === "es"
                   ? `Favoritos${favoriteSlugs.length ? `, ${favoriteSlugs.length} ${favoriteSlugs.length === 1 ? "prenda" : "prendas"}` : ""}`
                   : `Favorites${favoriteSlugs.length ? `, ${favoriteSlugs.length} ${favoriteSlugs.length === 1 ? "item" : "items"}` : ""}`
               }
-              title={lang === "es" ? "Favoritos" : "Favorites"}
+              title={
+                user
+                  ? lang === "es"
+                    ? "Favoritos"
+                    : "Favorites"
+                  : lang === "es"
+                    ? "Inicia sesión para ver tus favoritos"
+                    : "Sign in to see your favorites"
+              }
+              onClick={() => {
+                if (authLoading) return;
+                if (user) {
+                  void navigate({ to: "/shop", search: { favorites: true } });
+                  return;
+                }
+                rememberNextPath("/shop?favorites=true");
+                void navigate({ to: "/login" });
+              }}
             >
               <Heart
                 size={18}
@@ -329,7 +357,7 @@ export default function VintageNavbar() {
               {favoriteSlugs.length > 0 && (
                 <span className="vn__badge">{favoriteSlugs.length}</span>
               )}
-            </Link>
+            </Button>
             <Link
               to="/cart"
               className="vn__icon vn__cart"
@@ -338,12 +366,32 @@ export default function VintageNavbar() {
               <ShoppingBag size={18} strokeWidth={1.5} />
               {count > 0 && <span className="vn__badge">{count}</span>}
             </Link>
-            <Link to="/login" className="vn__auth-btn">
-              {t.loginBtn}
-            </Link>
-            <Link to="/signup" className="vn__auth-btn vn__auth-btn--primary">
-              {t.signupBtn}
-            </Link>
+            {user ? (
+              <div className="vn__account">
+                <span className="vn__account-name" title={user.email ?? undefined}>
+                  {accountName}
+                </span>
+                <Button
+                  variant="editorial"
+                  size="editorial"
+                  className="vn__auth-btn"
+                  onClick={() => {
+                    void signOut();
+                  }}
+                >
+                  {lang === "es" ? "Salir" : "Sign out"}
+                </Button>
+              </div>
+            ) : (
+              <>
+                <Link to="/login" className="vn__auth-btn">
+                  {t.loginBtn}
+                </Link>
+                <Link to="/signup" className="vn__auth-btn vn__auth-btn--primary">
+                  {t.signupBtn}
+                </Link>
+              </>
+            )}
             <Button
               variant="editorial"
               size="editorial"
@@ -614,12 +662,33 @@ export default function VintageNavbar() {
           <Link to="/brands" onClick={closeMobile}>
             {lang === "es" ? "Marcas" : "Brands"}
           </Link>
-          <Link to="/login" onClick={closeMobile}>
-            {t.loginBtn}
-          </Link>
-          <Link to="/signup" onClick={closeMobile}>
-            {t.signupBtn}
-          </Link>
+          {user ? (
+            <>
+              <span className="vn__mobile-account-name">
+                {accountName}
+                {user.email ? <small>{user.email}</small> : null}
+              </span>
+              <Button
+                variant="editorial"
+                size="editorial"
+                onClick={() => {
+                  closeMobile();
+                  void signOut();
+                }}
+              >
+                {lang === "es" ? "Cerrar sesión" : "Sign out"}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Link to="/login" onClick={closeMobile}>
+                {t.loginBtn}
+              </Link>
+              <Link to="/signup" onClick={closeMobile}>
+                {t.signupBtn}
+              </Link>
+            </>
+          )}
         </div>
       </div>
     </div>

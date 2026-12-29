@@ -1,5 +1,9 @@
+import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { Button } from "@/components/ui/button";
 import SiteChrome from "@/components/ui/site-chrome";
+import { useAuth } from "@/lib/auth";
+import { rememberNextPath } from "@/lib/auth-redirect";
 import { useCart } from "@/lib/cart";
 import { useLanguage } from "@/lib/i18n";
 
@@ -25,7 +29,10 @@ export const Route = createFileRoute("/cart")({
 
 function CartPage() {
   const { lang } = useLanguage();
+  const { user, loading: authLoading } = useAuth();
   const { detailedLines, subtotal, setQty, remove, clear, count } = useCart();
+  const [checkoutNotice, setCheckoutNotice] = useState(false);
+  const locked = !authLoading && !user;
 
   return (
     <SiteChrome>
@@ -45,7 +52,22 @@ function CartPage() {
           </p>
         </header>
 
-        {detailedLines.length === 0 ? (
+        {locked ? (
+          <div className="empty-state">
+            <p>
+              {lang === "es"
+                ? "Inicia sesión para ver tu carrito y guardar tus prendas."
+                : "Sign in to view your cart and save your pieces."}
+            </p>
+            <Link
+              to="/login"
+              className="btn btn--primary"
+              onClick={() => rememberNextPath("/cart")}
+            >
+              {lang === "es" ? "Iniciar sesión" : "Sign in"}
+            </Link>
+          </div>
+        ) : detailedLines.length === 0 ? (
           <div className="empty-state">
             <p>{lang === "es" ? "Tu carrito está vacío." : "Your cart is empty."}</p>
             <Link to="/shop" className="btn btn--primary">
@@ -123,13 +145,22 @@ function CartPage() {
                     ? `Faltan $${150 - subtotal} para envío gratis`
                     : `$${150 - subtotal} away from free shipping`}
               </p>
-              <Link to="/signup" className="btn btn--primary btn--block">
+              <Button
+                variant="editorial"
+                size="editorial"
+                className="btn btn--primary btn--block"
+                onClick={() => setCheckoutNotice(true)}
+              >
                 {lang === "es" ? "Finalizar compra" : "Checkout"}
-              </Link>
-              <p className="cart-summary__hint">
-                {lang === "es"
-                  ? "Crea tu cuenta para completar tu compra."
-                  : "Create an account to complete your purchase."}
+              </Button>
+              <p className="cart-summary__hint" role="status">
+                {checkoutNotice
+                  ? lang === "es"
+                    ? "El pago en línea aún no está disponible. Tu carrito queda guardado en tu cuenta."
+                    : "Online checkout isn't available yet. Your cart is saved to your account."
+                  : lang === "es"
+                    ? "Tu carrito queda guardado en tu cuenta."
+                    : "Your cart is saved to your account."}
               </p>
               <button className="cart-summary__clear" onClick={clear}>
                 {lang === "es" ? "Vaciar carrito" : "Clear cart"}

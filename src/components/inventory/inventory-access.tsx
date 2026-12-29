@@ -1,11 +1,8 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { authRedirectUrl, rememberNextPath } from "@/lib/auth-redirect";
 import { Button } from "@/components/ui/button";
-
-function redirectUrl() {
-  return import.meta.env["VITE_DEV_SUPABASE_REDIRECT_URL"] || `${window.location.origin}/auth/callback`;
-}
 
 export default function InventoryAccess() {
   const cache = useQueryClient();
@@ -21,7 +18,8 @@ export default function InventoryAccess() {
       const email = String(form.get("email")).trim(); const password = String(form.get("password"));
       try {
         if (signup) {
-          const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: redirectUrl() } });
+          rememberNextPath("/inventory");
+          const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: authRedirectUrl() } });
           if (error) {
             const detail = error.message.toLowerCase();
             setMessage(detail.includes("rate") ? "Demasiados intentos. Espera unos minutos antes de volver a intentarlo." : detail.includes("password") ? "Usa una contraseña de al menos 8 caracteres." : "No se pudo crear la cuenta. Comprueba el correo e inténtalo de nuevo.");
