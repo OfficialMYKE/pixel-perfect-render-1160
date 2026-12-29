@@ -1,4 +1,6 @@
 import { Button } from "@/components/ui/button";
+import { useServerFn } from "@tanstack/react-start";
+import { registerAccount } from "@/lib/account.functions";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Github } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
@@ -79,8 +81,9 @@ const authCopy = {
     signOut: "Cerrar sesión",
     signingIn: "Iniciando sesión…",
     creating: "Creando cuenta…",
-    signupSent:
-      "Te enviamos un correo de confirmación. Ábrelo para activar tu cuenta y volver a la tienda.",
+    emailTaken: "Ya existe una cuenta con este correo. Inicia sesión o recupera tu contraseña.",
+    signupSessionFailed:
+      "Creamos tu cuenta, pero no pudimos iniciar sesión. Entra con tu correo y contraseña.",
     magicSent:
       "Si el correo es válido, recibirás un enlace de acceso en unos segundos. Revisa también spam.",
     emailRequired: "Escribe tu correo electrónico.",
@@ -128,8 +131,9 @@ const authCopy = {
     signOut: "Sign out",
     signingIn: "Signing in…",
     creating: "Creating account…",
-    signupSent:
-      "We sent you a confirmation email. Open it to activate your account and return to the store.",
+    emailTaken: "An account with this email already exists. Sign in or reset your password.",
+    signupSessionFailed:
+      "We created your account, but couldn't sign you in. Sign in with your email and password.",
     magicSent:
       "If that email is valid, a sign-in link will arrive in a few seconds. Check spam too.",
     emailRequired: "Enter your email address.",
@@ -190,6 +194,7 @@ export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "
   const copy = authCopy[lang];
   const { user, loading: authLoading, signOut } = useAuth();
   const { data: providers } = useAuthProviders();
+  const register = useServerFn(registerAccount);
   const passwordId = useId();
   const termsId = useId();
   const [activeIndex, setActiveIndex] = useState(0);
@@ -380,36 +385,36 @@ export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "
       setBusyAction("password");
       setStatus(null);
       try {
-        const { data: result, error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            emailRedirectTo: authRedirectUrl(),
-            data: {
-              first_name: String(data.get("firstName") ?? "").trim(),
-              last_name: String(data.get("lastName") ?? "").trim(),
-            },
+        const result = await register({
+          data: {
+            email,
+            password,
+            firstName: String(data.get("firstName") ?? "").trim(),
+            lastName: String(data.get("lastName") ?? "").trim(),
           },
         });
-        if (error) {
-          const detail = errorDetail(error);
-          setStatus({
-            tone: "error",
-            message:
-              rateLimitMessage(error, detail, copy) ??
-              (detail.includes("password")
-                ? copy.passwordShort
-                : detail.includes("invalid") && detail.includes("email")
-                  ? copy.invalidEmail
-                  : detail.includes("not_authorized") || detail.includes("not authorized")
-                    ? copy.emailNotAuthorized
-                    : copy.signupFailed),
-          });
-        } else if (result.session) {
-          window.location.replace(consumeNextPath());
-          return;
+        if (result.status === "created") {
+          const { error } = await supabase.auth.signInWithPassword({ email, password });
+          if (error) {
+            const detail = errorDetail(error);
+            setStatus({
+              tone: "error",
+              message: rateLimitMessage(error, detail, copy) ?? copy.signupSessionFailed,
+            });
+          } else {
+            window.location.replace(consumeNextPath());
+            return;
+          }
+        } else if (result.status === "exists") {
+          setStatus({ tone: "error", message: copy.emailTaken });
+        } else if (result.status === "weak_password") {
+          setStatus({ tone: "error", message: copy.passwordShort });
+        } else if (result.status === "invalid") {
+          setStatus({ tone: "error", message: copy.invalidEmail });
+        } else if (result.status === "rate_limited") {
+          setStatus({ tone: "error", message: copy.rateLimited });
         } else {
-          setStatus({ tone: "success", message: copy.signupSent });
+          setStatus({ tone: "error", message: copy.signupFailed });
         }
       } catch {
         setStatus({ tone: "error", message: copy.unexpected });
