@@ -244,16 +244,17 @@ export default function VintageNavbar() {
           >
             {navItems.map((item, i) =>
               item.columns ? (
-                <Button
-                  variant="editorial"
-                  size="editorial"
+                <Link
                   key={i}
+                  to="/shop/$category"
+                  params={{ category: item.url.replace("/shop/", "") }}
                   className={`vn__item ${activeDropdown === i || isItemActive(item) ? "is-active" : ""} ${item.highlight ? "vn__item--highlight" : ""}`}
                   onMouseEnter={() => openDropdown(i)}
                   onFocus={() => openDropdown(i)}
-                  onClick={() => (activeDropdown === i ? setActiveDropdown(null) : openDropdown(i))}
+                  onClick={() => setActiveDropdown(null)}
                   aria-expanded={activeDropdown === i}
                   aria-haspopup="true"
+                  aria-current={isItemActive(item) ? "page" : undefined}
                 >
                   {item.title}
                   <svg
@@ -272,7 +273,7 @@ export default function VintageNavbar() {
                       strokeLinejoin="round"
                     />
                   </svg>
-                </Button>
+                </Link>
               ) : (
                 <Link
                   key={i}
@@ -499,31 +500,46 @@ export default function VintageNavbar() {
           {navItems.map((item, i) => (
             <div key={i} className="vn__mobile-group">
               {item.columns ? (
-                <Button
-                  variant="editorial"
-                  size="editorial"
-                  className={`vn__mobile-item ${item.highlight ? "vn__item--highlight" : ""}`}
-                  onClick={() => setMobileExpanded(mobileExpanded === i ? null : i)}
-                  aria-expanded={mobileExpanded === i}
-                >
-                  {item.title}
-                  <svg
-                    className={`vn__chevron ${mobileExpanded === i ? "is-open" : ""}`}
-                    width="10"
-                    height="6"
-                    viewBox="0 0 10 6"
-                    fill="none"
-                    aria-hidden="true"
+                <div className="vn__mobile-row">
+                  <Link
+                    to="/shop/$category"
+                    params={{ category: item.url.replace("/shop/", "") }}
+                    className={`vn__mobile-item ${item.highlight ? "vn__item--highlight" : ""}`}
+                    onClick={closeMobile}
                   >
-                    <path
-                      d="M1 1L5 5L9 1"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </Button>
+                    {item.title}
+                  </Link>
+                  <Button
+                    variant="editorial"
+                    size="editorial"
+                    className="vn__mobile-toggle"
+                    onClick={() => setMobileExpanded(mobileExpanded === i ? null : i)}
+                    aria-expanded={mobileExpanded === i}
+                    aria-controls={`mobile-sub-${i}`}
+                    aria-label={
+                      lang === "es"
+                        ? `${mobileExpanded === i ? "Ocultar" : "Mostrar"} categorías de ${item.title}`
+                        : `${mobileExpanded === i ? "Hide" : "Show"} ${item.title} categories`
+                    }
+                  >
+                    <svg
+                      className={`vn__chevron ${mobileExpanded === i ? "is-open" : ""}`}
+                      width="10"
+                      height="6"
+                      viewBox="0 0 10 6"
+                      fill="none"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M1 1L5 5L9 1"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </Button>
+                </div>
               ) : (
                 <Link
                   to={item.url}
@@ -534,7 +550,7 @@ export default function VintageNavbar() {
                 </Link>
               )}
               {item.columns && mobileExpanded === i && (
-                <div className="vn__mobile-sub">
+                <div className="vn__mobile-sub" id={`mobile-sub-${i}`}>
                   <div className="vn__mobile-sub-group">
                     <Link
                       to={item.url}

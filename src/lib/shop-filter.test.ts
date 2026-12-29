@@ -65,9 +65,9 @@ describe("archive search and favorites", () => {
     ]);
   });
   test("price range includes both boundaries", () => {
-    expect(filterArchive(items, { ...base, minPrice: 38, maxPrice: 100 }).map((p) => p.slug)).toEqual(
-      ["tee"],
-    );
+    expect(
+      filterArchive(items, { ...base, minPrice: 38, maxPrice: 100 }).map((p) => p.slug),
+    ).toEqual(["tee"]);
     expect(filterArchive(items, { ...base, minPrice: 39 }).map((p) => p.slug)).toEqual(["jacket"]);
   });
   test("available sizes are unique and sorted by garment size", () => {
@@ -87,6 +87,24 @@ describe("archive search and favorites", () => {
   test("garment type filter keeps only selected types", () => {
     expect(filterArchive(items, { ...base, types: ["jackets"] }).map((p) => p.slug)).toEqual([
       "jacket",
+    ]);
+  });
+  test("condition filter keeps only selected conditions", () => {
+    expect(filterArchive(items, { ...base, conditions: ["Good"] }).map((p) => p.slug)).toEqual([
+      "tee",
+    ]);
+  });
+  test("discount sorting ranks the deepest markdown first and keeps full price last", () => {
+    const [jacket, tee] = items as [Product, Product];
+    const discounted: Product[] = [
+      { ...jacket, slug: "shallow", compareAt: 200 },
+      { ...tee, slug: "deep", compareAt: 76 },
+      { ...tee, slug: "full" },
+    ];
+    expect(filterArchive(discounted, { ...base, sort: "discount" }).map((p) => p.slug)).toEqual([
+      "deep",
+      "shallow",
+      "full",
     ]);
   });
 });

@@ -1,7 +1,7 @@
 import type { Product } from "./products";
 import { getSubLabel } from "./catalog";
 
-export type ShopSort = "featured" | "price-asc" | "price-desc";
+export type ShopSort = "featured" | "price-asc" | "price-desc" | "discount";
 export interface ArchiveFilters {
   query: string;
   category: string;
@@ -13,6 +13,12 @@ export interface ArchiveFilters {
   maxPrice?: number | null;
   types?: string[];
   brands?: string[];
+  conditions?: string[];
+}
+
+function discountPercent(product: Product): number {
+  if (!product.compareAt || product.compareAt <= product.price) return 0;
+  return (product.compareAt - product.price) / product.compareAt;
 }
 
 export function filterArchive(items: Product[], options: ArchiveFilters): Product[] {
@@ -22,10 +28,12 @@ export function filterArchive(items: Product[], options: ArchiveFilters): Produc
   const maxPrice = options.maxPrice ?? null;
   const types = options.types ?? [];
   const brands = options.brands ?? [];
+  const conditions = options.conditions ?? [];
   const result = items.filter(
     (product) =>
       (types.length === 0 || types.includes(product.sub)) &&
       (brands.length === 0 || brands.includes(brandFamily(product.brand))) &&
+      (conditions.length === 0 || conditions.includes(product.condition)) &&
       (options.category === "all" || product.category === options.category) &&
       (!options.favoritesOnly || options.favorites.includes(product.slug)) &&
       (sizes.length === 0 ||
@@ -48,6 +56,7 @@ export function filterArchive(items: Product[], options: ArchiveFilters): Produc
   );
   if (options.sort === "price-asc") result.sort((a, b) => a.price - b.price);
   if (options.sort === "price-desc") result.sort((a, b) => b.price - a.price);
+  if (options.sort === "discount") result.sort((a, b) => discountPercent(b) - discountPercent(a));
   return result;
 }
 

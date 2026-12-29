@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import SiteChrome from "@/components/ui/site-chrome";
 import ProductCard from "@/components/ui/product-card";
@@ -46,6 +47,10 @@ function SubCategoryPage() {
   const title = getSubLabel(category, sub, lang);
   const categoryLabel = getCategoryLabel(category, lang);
   const recommendations = getRecommendations(sub);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  }, [category, sub]);
 
   return (
     <SiteChrome>
