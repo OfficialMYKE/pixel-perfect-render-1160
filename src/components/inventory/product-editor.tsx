@@ -85,7 +85,7 @@ export default function ProductEditor({ row, onClose, onSaved }: { row: Row | nu
       <fieldset disabled={mutation.isPending || loadingPhotos || photoFailed}>
         <div className="inv-form-grid">
           <label className="inv-wide">Nombre de la prenda<input name="name" required maxLength={160} defaultValue={row?.name} /></label>
-          <label>Categoría<Select value={category} onValueChange={v => { setCategory(v); setSub(""); }}><SelectTrigger aria-label="Categoría"><SelectValue/></SelectTrigger><SelectContent className="inv-popover">{["hombre","mujer","ninos","accesorios"].map(c => <SelectItem key={c} value={c}>{CATEGORY_LABELS[c as keyof typeof CATEGORY_LABELS].es}</SelectItem>)}</SelectContent></Select></label>
+          <label>Categoría<Select value={category} onValueChange={v => { setCategory(v); setSub(""); }}><SelectTrigger aria-label="Categoría"><SelectValue/></SelectTrigger><SelectContent className="inv-popover">{["hombre","mujer","ninos","deportes","accesorios"].map(c => <SelectItem key={c} value={c}>{CATEGORY_LABELS[c as keyof typeof CATEGORY_LABELS].es}</SelectItem>)}</SelectContent></Select></label>
           <label>Tipo de prenda<Select value={sub} onValueChange={setSub}><SelectTrigger aria-label="Tipo de prenda"><SelectValue placeholder="Selecciona un tipo"/></SelectTrigger><SelectContent className="inv-popover">{NAV_SUBS[category]?.flatMap(g => g.items).map(i => <SelectItem key={i.slug} value={i.slug}>{i.es}</SelectItem>)}</SelectContent></Select></label>
           <label>Marca<input name="brand" maxLength={160} defaultValue={row?.brand}/></label>
           <label>Precio<input name="price" type="number" required min="0" step="0.01" defaultValue={row?.price}/></label>
