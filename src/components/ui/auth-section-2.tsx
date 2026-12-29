@@ -1,11 +1,5 @@
 import { Button } from "@/components/ui/button";
-import {
-  useEffect,
-  useId,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Github } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import { supabase } from "@/integrations/supabase/client";
@@ -85,8 +79,10 @@ const authCopy = {
     signOut: "Cerrar sesión",
     signingIn: "Iniciando sesión…",
     creating: "Creando cuenta…",
-    signupSent: "Te enviamos un correo de confirmación. Ábrelo para activar tu cuenta y volver a la tienda.",
-    magicSent: "Si el correo es válido, recibirás un enlace de acceso en unos segundos. Revisa también spam.",
+    signupSent:
+      "Te enviamos un correo de confirmación. Ábrelo para activar tu cuenta y volver a la tienda.",
+    magicSent:
+      "Si el correo es válido, recibirás un enlace de acceso en unos segundos. Revisa también spam.",
     emailRequired: "Escribe tu correo electrónico.",
     passwordRequired: "Escribe tu contraseña.",
     passwordShort: "Usa una contraseña de al menos 8 caracteres.",
@@ -95,10 +91,18 @@ const authCopy = {
     invalidCredentials: "Correo o contraseña incorrectos.",
     emailUnconfirmed: "Confirma tu correo antes de iniciar sesión. Revisa tu bandeja de entrada.",
     rateLimited: "Demasiados intentos. Espera unos minutos antes de volver a intentarlo.",
+    emailRateLimited:
+      "Se alcanzó el límite temporal de envío de correos. Espera una hora antes de volver a intentarlo.",
+    oauthNewTab:
+      "Abrimos una pestaña nueva para completar el inicio de sesión con Google. Termínalo ahí y sigue navegando en esa pestaña.",
+    oauthBlocked:
+      "Tu navegador bloqueó la pestaña nueva. Permite las ventanas emergentes o abre la vista previa en una pestaña aparte para entrar con Google.",
     invalidEmail: "Introduce un correo electrónico válido.",
-    emailNotAuthorized: "No pudimos enviar el correo a esa dirección en este momento. Prueba con otro correo.",
+    emailNotAuthorized:
+      "No pudimos enviar el correo a esa dirección en este momento. Prueba con otro correo.",
     loginFailed: "No pudimos iniciar sesión. Inténtalo de nuevo en unos instantes.",
-    signupFailed: "No pudimos crear la cuenta. Si ya tienes una, inicia sesión o recupera tu contraseña.",
+    signupFailed:
+      "No pudimos crear la cuenta. Si ya tienes una, inicia sesión o recupera tu contraseña.",
     linkFailed: "No pudimos enviar el enlace. Inténtalo de nuevo en unos instantes.",
     oauthFailed: "No pudimos conectar con ese proveedor. Inténtalo de nuevo.",
     unexpected: "Algo salió mal. Inténtalo de nuevo.",
@@ -124,8 +128,10 @@ const authCopy = {
     signOut: "Sign out",
     signingIn: "Signing in…",
     creating: "Creating account…",
-    signupSent: "We sent you a confirmation email. Open it to activate your account and return to the store.",
-    magicSent: "If that email is valid, a sign-in link will arrive in a few seconds. Check spam too.",
+    signupSent:
+      "We sent you a confirmation email. Open it to activate your account and return to the store.",
+    magicSent:
+      "If that email is valid, a sign-in link will arrive in a few seconds. Check spam too.",
     emailRequired: "Enter your email address.",
     passwordRequired: "Enter your password.",
     passwordShort: "Use a password with at least 8 characters.",
@@ -134,10 +140,17 @@ const authCopy = {
     invalidCredentials: "Invalid email or password.",
     emailUnconfirmed: "Confirm your email before signing in. Check your inbox.",
     rateLimited: "Too many attempts. Wait a few minutes and try again.",
+    emailRateLimited:
+      "Email sending is temporarily rate-limited. Wait about an hour before trying again.",
+    oauthNewTab:
+      "We opened a new tab to finish signing in with Google. Complete it there and keep browsing in that tab.",
+    oauthBlocked:
+      "Your browser blocked the new tab. Allow pop-ups or open the preview in its own tab to sign in with Google.",
     invalidEmail: "Enter a valid email address.",
     emailNotAuthorized: "We couldn't send email to that address right now. Try another email.",
     loginFailed: "We couldn't sign you in. Please try again in a moment.",
-    signupFailed: "We couldn't create the account. If you already have one, sign in or reset your password.",
+    signupFailed:
+      "We couldn't create the account. If you already have one, sign in or reset your password.",
     linkFailed: "We couldn't send the link. Please try again in a moment.",
     oauthFailed: "We couldn't connect to that provider. Please try again.",
     unexpected: "Something went wrong. Please try again.",
@@ -153,6 +166,25 @@ function isRateLimited(error: AuthError, detail: string): boolean {
   return error.status === 429 || detail.includes("rate");
 }
 
+function rateLimitMessage(
+  error: AuthError,
+  detail: string,
+  copy: { rateLimited: string; emailRateLimited: string },
+): string | null {
+  if (!isRateLimited(error, detail)) return null;
+  return detail.includes("email") ? copy.emailRateLimited : copy.rateLimited;
+}
+
+function signInWithProvider(provider: SocialProvider) {
+  return supabase.auth.signInWithOAuth({
+    provider,
+    options: {
+      redirectTo: authRedirectUrl(),
+      ...(provider === "google" ? { queryParams: { prompt: "select_account" } } : {}),
+    },
+  });
+}
+
 export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "signup" }) {
   const { t, lang } = useLanguage();
   const copy = authCopy[lang];
@@ -165,6 +197,7 @@ export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "
   const [view, setView] = useState<"main" | "forgot">("main");
   const [status, setStatus] = useState<AuthStatus>(null);
   const [busyAction, setBusyAction] = useState<BusyAction>(null);
+  const oauthStartedRef = useRef(false);
 
   const isSignup = mode === "signup";
   const title = isSignup ? t.signup.title : t.login.title;
@@ -172,9 +205,9 @@ export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "
   const signedIn = !authLoading && Boolean(user);
   const busy = busyAction !== null;
 
-  const enabledProviders: SocialProvider[] = (
-    ["google", "apple", "github"] as const
-  ).filter((provider) => Boolean(providers?.[provider]));
+  const enabledProviders: SocialProvider[] = (["google", "apple", "github"] as const).filter(
+    (provider) => Boolean(providers?.[provider]),
+  );
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -184,22 +217,58 @@ export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "
     return () => window.clearInterval(interval);
   }, []);
 
+  // La vista previa embebida abre esta página en una pestaña propia con ?oauth=;
+  // aquí ya es una ventana de nivel superior y el proveedor puede redirigir.
+  useEffect(() => {
+    if (!providers || oauthStartedRef.current) return;
+    const params = new URLSearchParams(window.location.search);
+    const requested = params.get("oauth");
+    if (requested !== "google" && requested !== "apple" && requested !== "github") return;
+    if (!providers[requested]) return;
+    oauthStartedRef.current = true;
+    params.delete("oauth");
+    const query = params.toString();
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`,
+    );
+    setBusyAction("oauth");
+    setStatus(null);
+    signInWithProvider(requested)
+      .then(({ error }) => {
+        if (error) {
+          setStatus({ tone: "error", message: copy.oauthFailed });
+          setBusyAction(null);
+        }
+      })
+      .catch(() => {
+        setStatus({ tone: "error", message: copy.oauthFailed });
+        setBusyAction(null);
+      });
+  }, [providers, copy]);
+
   const openLegal = (id: string) => {
     document.getElementById(`legal-${id}`)?.click();
   };
 
   const handleOAuth = async (provider: SocialProvider) => {
     if (busy) return;
+    // Google bloquea su pantalla de acceso dentro de iframes, así que en la vista
+    // previa embebida continuamos en una pestaña de nivel superior.
+    if (window.self !== window.top) {
+      const opened = window.open(`${window.location.origin}/login?oauth=${provider}`, "_blank");
+      setStatus(
+        opened
+          ? { tone: "info", message: copy.oauthNewTab }
+          : { tone: "error", message: copy.oauthBlocked },
+      );
+      return;
+    }
     setBusyAction("oauth");
     setStatus(null);
     try {
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider,
-        options: {
-          redirectTo: authRedirectUrl(),
-          ...(provider === "google" ? { queryParams: { prompt: "select_account" } } : {}),
-        },
-      });
+      const { error } = await signInWithProvider(provider);
       if (error) {
         setStatus({ tone: "error", message: copy.oauthFailed });
         setBusyAction(null);
@@ -212,7 +281,9 @@ export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "
 
   const handleForgot = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const email = String(new FormData(event.currentTarget).get("email") ?? "").trim().toLowerCase();
+    const email = String(new FormData(event.currentTarget).get("email") ?? "")
+      .trim()
+      .toLowerCase();
     if (!email) {
       setStatus({ tone: "error", message: copy.emailRequired });
       return;
@@ -228,11 +299,11 @@ export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "
         const detail = errorDetail(error);
         setStatus({
           tone: "error",
-          message: isRateLimited(error, detail)
-            ? copy.rateLimited
-            : detail.includes("invalid") && detail.includes("email")
+          message:
+            rateLimitMessage(error, detail, copy) ??
+            (detail.includes("invalid") && detail.includes("email")
               ? copy.invalidEmail
-              : copy.linkFailed,
+              : copy.linkFailed),
         });
       } else {
         setStatus({ tone: "success", message: copy.forgotSent });
@@ -251,7 +322,9 @@ export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "
     const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
     const intent = submitter?.value === "magic" ? "magic" : "password";
     const data = new FormData(form);
-    const email = String(data.get("email") ?? "").trim().toLowerCase();
+    const email = String(data.get("email") ?? "")
+      .trim()
+      .toLowerCase();
 
     if (!email) {
       setStatus({ tone: "error", message: copy.emailRequired });
@@ -270,13 +343,13 @@ export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "
           const detail = errorDetail(error);
           setStatus({
             tone: "error",
-            message: isRateLimited(error, detail)
-              ? copy.rateLimited
-              : detail.includes("email_address_invalid") || detail.includes("invalid format")
+            message:
+              rateLimitMessage(error, detail, copy) ??
+              (detail.includes("email_address_invalid") || detail.includes("invalid format")
                 ? copy.invalidEmail
                 : detail.includes("not_authorized") || detail.includes("not authorized")
                   ? copy.emailNotAuthorized
-                  : copy.linkFailed,
+                  : copy.linkFailed),
           });
         } else {
           setStatus({ tone: "success", message: copy.magicSent });
@@ -322,15 +395,15 @@ export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "
           const detail = errorDetail(error);
           setStatus({
             tone: "error",
-            message: isRateLimited(error, detail)
-              ? copy.rateLimited
-              : detail.includes("password")
+            message:
+              rateLimitMessage(error, detail, copy) ??
+              (detail.includes("password")
                 ? copy.passwordShort
                 : detail.includes("invalid") && detail.includes("email")
                   ? copy.invalidEmail
                   : detail.includes("not_authorized") || detail.includes("not authorized")
                     ? copy.emailNotAuthorized
-                    : copy.signupFailed,
+                    : copy.signupFailed),
           });
         } else if (result.session) {
           window.location.replace(consumeNextPath());
@@ -354,15 +427,15 @@ export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "
         const detail = errorDetail(error);
         setStatus({
           tone: "error",
-          message: isRateLimited(error, detail)
-            ? copy.rateLimited
-            : detail.includes("not confirmed") || detail.includes("not_confirmed")
+          message:
+            rateLimitMessage(error, detail, copy) ??
+            (detail.includes("not confirmed") || detail.includes("not_confirmed")
               ? copy.emailUnconfirmed
               : detail.includes("invalid") && detail.includes("email")
                 ? copy.invalidEmail
                 : detail.includes("credentials")
                   ? copy.invalidCredentials
-                  : copy.loginFailed,
+                  : copy.loginFailed),
         });
       } else {
         window.location.replace(consumeNextPath());
@@ -556,7 +629,11 @@ export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "
                 </Button>
               </form>
               {status && (
-                <p className="auth-live__status" role={status.tone === "error" ? "alert" : "status"} style={{ color: statusColor }}>
+                <p
+                  className="auth-live__status"
+                  role={status.tone === "error" ? "alert" : "status"}
+                  style={{ color: statusColor }}
+                >
                   {status.message}
                 </p>
               )}

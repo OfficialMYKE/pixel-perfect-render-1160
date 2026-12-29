@@ -5,10 +5,7 @@ import { consumeNextPath } from "@/lib/auth-redirect";
 
 export const Route = createFileRoute("/auth/callback")({
   head: () => ({
-    meta: [
-      { title: "Acceso — AVNYC" },
-      { name: "robots", content: "noindex, nofollow" },
-    ],
+    meta: [{ title: "Acceso — AVNYC" }, { name: "robots", content: "noindex, nofollow" }],
   }),
   component: AuthCallback,
 });
@@ -21,10 +18,19 @@ function AuthCallback() {
     (async () => {
       try {
         const url = new URL(window.location.href);
-        const authError = url.searchParams.get("error_description") || url.searchParams.get("error");
+        const authError =
+          url.searchParams.get("error_description") || url.searchParams.get("error");
         if (authError) {
           if (active) {
-            setMessage("El enlace de acceso expiró o ya fue utilizado. Solicita uno nuevo e inténtalo otra vez.");
+            const cancelled =
+              url.searchParams.get("error") === "access_denied" ||
+              authError.toLowerCase().includes("access_denied") ||
+              authError.toLowerCase().includes("cancel");
+            setMessage(
+              cancelled
+                ? "Cancelaste el inicio de sesión. Cuando quieras, inténtalo de nuevo."
+                : "El enlace de acceso expiró o ya fue utilizado. Solicita uno nuevo e inténtalo otra vez.",
+            );
           }
           return;
         }
@@ -35,14 +41,18 @@ function AuthCallback() {
           : await supabase.auth.getSession();
         if (error || !data.session) {
           if (active) {
-            setMessage("No pudimos confirmar tu acceso. Vuelve a iniciar sesión o solicita un nuevo correo.");
+            setMessage(
+              "No pudimos confirmar tu acceso. Vuelve a iniciar sesión o solicita un nuevo correo.",
+            );
           }
           return;
         }
         window.location.replace(consumeNextPath());
       } catch {
         if (active) {
-          setMessage("No pudimos confirmar tu acceso. Vuelve a iniciar sesión o solicita un nuevo correo.");
+          setMessage(
+            "No pudimos confirmar tu acceso. Vuelve a iniciar sesión o solicita un nuevo correo.",
+          );
         }
       }
     })();
