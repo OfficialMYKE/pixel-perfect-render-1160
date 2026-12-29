@@ -1,10 +1,12 @@
 import { Button } from "@/components/ui/button";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { Menu, Search, ShoppingBag, X } from "lucide-react";
+import { Heart, Menu, Search, ShoppingBag, X } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import { useCart } from "@/lib/cart";
-import { getSubsForCategory, searchProducts } from "@/lib/products";
+import { useFavorites } from "@/lib/favorites";
+import { getSubsForCategory, searchProducts, type Product } from "@/lib/products";
+import { useCatalog } from "@/lib/catalog-data";
 import { NAV_SUBS, slugify, type CatalogLang, type NavLabelKey } from "@/lib/catalog";
 
 interface SubLink {
@@ -30,13 +32,13 @@ function navLabel(t: NavTranslations, key: NavLabelKey): string {
   return t.nav[key];
 }
 
-function getNavItems(t: NavTranslations, lang: CatalogLang): NavItem[] {
+function getNavItems(t: NavTranslations, lang: CatalogLang, catalog: Product[]): NavItem[] {
   const columnsFor = (category: string, withMarcas: boolean): SubCategory[] => {
     const columns: SubCategory[] = (NAV_SUBS[category] ?? [])
       .map((group) => ({
         label: navLabel(t, group.key),
         items: group.items
-          .filter((item) => getSubsForCategory(category).includes(item.slug))
+          .filter((item) => getSubsForCategory(category, catalog).includes(item.slug))
           .map((item) => ({ label: item[lang], slug: item.slug })),
       }))
       .filter((group) => group.items.length > 0);
@@ -85,9 +87,11 @@ function getNavItems(t: NavTranslations, lang: CatalogLang): NavItem[] {
 export default function VintageNavbar() {
   const { t, lang } = useLanguage();
   const { count } = useCart();
+  const { slugs: favoriteSlugs } = useFavorites();
+  const catalog = useCatalog();
   const navigate = useNavigate();
   const location = useLocation();
-  const navItems = useMemo(() => getNavItems(t, lang), [t, lang]);
+  const navItems = useMemo(() => getNavItems(t, lang, catalog), [t, lang, catalog]);
   const [activeDropdown, setActiveDropdown] = useState<number | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileExpanded, setMobileExpanded] = useState<number | null>(null);
@@ -100,7 +104,7 @@ export default function VintageNavbar() {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  const results = useMemo(() => searchProducts(query), [query]);
+  const results = useMemo(() => searchProducts(query, catalog), [query, catalog]);
   const pathname = location.pathname;
 
   const isItemActive = (item: NavItem) => {
@@ -213,6 +217,19 @@ export default function VintageNavbar() {
 
   return (
     <div ref={navRef} className="vn">
+      <nav className="vn__utility" aria-label={lang === "es" ? "Enlaces de ayuda" : "Help links"}>
+        <Link to="/help">{lang === "es" ? "Ayuda" : "Help"}</Link>
+        <Link to="/help" hash="order-status">
+          {lang === "es" ? "Pedidos" : "Orders"}
+        </Link>
+        <Link to="/help" hash="returns">
+          {lang === "es" ? "Devoluciones" : "Returns"}
+        </Link>
+        <Link to="/help" hash="shipping">
+          {lang === "es" ? "Envíos" : "Shipping"}
+        </Link>
+      </nav>
+
       {/* Desktop */}
       <div className="vn__bar">
         <div className="vn__inner">
@@ -280,6 +297,27 @@ export default function VintageNavbar() {
             >
               <Search size={18} strokeWidth={1.5} />
             </Button>
+            <Link
+              to="/shop"
+              search={{ favorites: true }}
+              className="vn__icon vn__favorites"
+              aria-label={
+                lang === "es"
+                  ? `Favoritos${favoriteSlugs.length ? `, ${favoriteSlugs.length} ${favoriteSlugs.length === 1 ? "prenda" : "prendas"}` : ""}`
+                  : `Favorites${favoriteSlugs.length ? `, ${favoriteSlugs.length} ${favoriteSlugs.length === 1 ? "item" : "items"}` : ""}`
+              }
+              title={lang === "es" ? "Favoritos" : "Favorites"}
+            >
+              <Heart
+                size={18}
+                strokeWidth={1.5}
+                fill={favoriteSlugs.length ? "currentColor" : "none"}
+                aria-hidden="true"
+              />
+              {favoriteSlugs.length > 0 && (
+                <span className="vn__badge">{favoriteSlugs.length}</span>
+              )}
+            </Link>
             <Link
               to="/cart"
               className="vn__icon vn__cart"

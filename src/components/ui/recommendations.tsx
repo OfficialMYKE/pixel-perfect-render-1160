@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useLanguage } from "@/lib/i18n";
 import { getByCategory, getBySub } from "@/lib/products";
+import { useCatalog } from "@/lib/catalog-data";
 import { getRecLabel, type RecTarget } from "@/lib/catalog";
 
 interface RecommendationsProps {
@@ -11,11 +12,12 @@ interface RecommendationsProps {
 
 export default function Recommendations({ targets, title, headingId }: RecommendationsProps) {
   const { lang } = useLanguage();
+  const catalog = useCatalog();
 
   const visible = targets.filter((target) =>
     target.sub
-      ? getBySub(target.category, target.sub).length > 0
-      : getByCategory(target.category).length > 0,
+      ? getBySub(target.category, target.sub, catalog).length > 0
+      : getByCategory(target.category, catalog).length > 0,
   );
 
   if (visible.length === 0) return null;

@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { invalidatePublicCatalogCache } from "./catalog.functions";
 import { inventorySchema } from "./inventory";
 
 export const inventoryAccess = createServerFn({ method: "GET" })
@@ -37,6 +38,7 @@ export const saveInventory = createServerFn({ method: "POST" })
       : await context.supabase.from("inventory_products").insert({ ...data.product, id: data.id }).select("id").single();
     if (result.error) throw new Error("No pudimos guardar la prenda. Tus cambios siguen en el formulario.");
     if (!result.data) throw new Error("Esta prenda cambió o fue eliminada. Recarga el inventario antes de editarla.");
+    invalidatePublicCatalogCache();
     return result.data;
   });
 
@@ -49,5 +51,6 @@ export const deleteInventory = createServerFn({ method: "POST" })
     const result = await context.supabase.from("inventory_products").delete().eq("id", data.id).eq("updated_at", data.updatedAt).select("id").maybeSingle();
     if (result.error) throw new Error("No pudimos eliminar la prenda.");
     if (!result.data) throw new Error("La prenda cambió. Recarga el inventario y vuelve a intentarlo.");
+    invalidatePublicCatalogCache();
     return result.data;
   });

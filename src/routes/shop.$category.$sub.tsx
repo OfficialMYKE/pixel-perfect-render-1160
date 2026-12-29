@@ -3,16 +3,18 @@ import SiteChrome from "@/components/ui/site-chrome";
 import ProductCard from "@/components/ui/product-card";
 import Recommendations from "@/components/ui/recommendations";
 import { getBySub, isValidCategory } from "@/lib/products";
+import { publicCatalogQueryOptions, useCatalog } from "@/lib/catalog-data";
 import { getCategoryLabel, getRecommendations, getSubLabel } from "@/lib/catalog";
 import { useLanguage } from "@/lib/i18n";
 
 export const Route = createFileRoute("/shop/$category/$sub")({
-  beforeLoad: ({ params }) => {
+  loader: ({ context, params }) => {
     const valid =
       isValidCategory(params.category) ||
       params.category === "nuevos" ||
       params.category === "ofertas";
     if (!valid) throw notFound();
+    return context.queryClient.query(publicCatalogQueryOptions());
   },
   head: ({ params }) => ({
     meta: [
@@ -39,7 +41,8 @@ export const Route = createFileRoute("/shop/$category/$sub")({
 function SubCategoryPage() {
   const { category, sub } = Route.useParams();
   const { lang } = useLanguage();
-  const items = getBySub(category, sub);
+  const catalog = useCatalog();
+  const items = getBySub(category, sub, catalog);
   const title = getSubLabel(category, sub, lang);
   const categoryLabel = getCategoryLabel(category, lang);
   const recommendations = getRecommendations(sub);

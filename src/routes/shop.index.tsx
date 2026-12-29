@@ -1,18 +1,24 @@
 import { Button } from "@/components/ui/button";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import SiteChrome from "@/components/ui/site-chrome";
 import ProductCard from "@/components/ui/product-card";
-import { products, CATEGORIES, type Category } from "@/lib/products";
+import { CATEGORIES, type Category } from "@/lib/products";
+import { publicCatalogQueryOptions, useCatalog } from "@/lib/catalog-data";
 import { getCategoryLabel } from "@/lib/catalog";
 import { Search } from "lucide-react";
 import { filterArchive } from "@/lib/shop-filter";
 import { useLanguage } from "@/lib/i18n";
+import { useFavorites } from "@/lib/favorites";
 
 export const Route = createFileRoute("/shop/")({
-  validateSearch: (search: Record<string, unknown>): { q?: string; brand?: string } => ({
+  loader: ({ context }) => context.queryClient.query(publicCatalogQueryOptions()),
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { q?: string; brand?: string; favorites?: boolean } => ({
     ...(typeof search["q"] === "string" && search["q"] ? { q: search["q"] } : {}),
     ...(typeof search["brand"] === "string" && search["brand"] ? { brand: search["brand"] } : {}),
+    ...(search["favorites"] === true || search["favorites"] === "true" ? { favorites: true } : {}),
   }),
   head: () => ({
     meta: [
@@ -39,7 +45,11 @@ type Sort = "featured" | "price-asc" | "price-desc";
 
 function ShopPage() {
   const { lang } = useLanguage();
+  const navigate = useNavigate();
+  const { slugs: favoriteSlugs } = useFavorites();
   const search = Route.useSearch();
+  const catalog = useCatalog();
+  const favoritesOnly = search.favorites === true;
   const [query, setQuery] = useState(search.q ?? "");
   const [brand, setBrand] = useState(search.brand ?? "");
   useEffect(() => {
@@ -51,27 +61,41 @@ function ShopPage() {
 
   const visible = useMemo(
     () =>
-      filterArchive(products, {
+      filterArchive(catalog, {
         query,
         category,
         sort,
-        favoritesOnly: false,
-        favorites: [],
+        favoritesOnly,
+        favorites: favoriteSlugs,
         brands: brand ? [brand] : [],
       }),
-    [category, sort, query, brand],
+    [catalog, category, sort, query, brand, favoritesOnly, favoriteSlugs],
   );
 
   return (
     <SiteChrome>
       <div className="page">
         <header className="page__head">
-          <p className="page__eyebrow">ARCHIVE</p>
-          <h1 className="page__title">{lang === "es" ? "Todo el archivo" : "The full archive"}</h1>
+          <p className="page__eyebrow">
+            {favoritesOnly ? (lang === "es" ? "GUARDADOS" : "SAVED") : "ARCHIVE"}
+          </p>
+          <h1 className="page__title">
+            {favoritesOnly
+              ? lang === "es"
+                ? "Favoritos"
+                : "Favorites"
+              : lang === "es"
+                ? "Todo el archivo"
+                : "The full archive"}
+          </h1>
           <p className="page__sub">
-            {lang === "es"
-              ? "Piezas únicas seleccionadas a mano. Cuando se van, se van."
-              : "One-of-one pieces, hand-selected. When they're gone, they're gone."}
+            {favoritesOnly
+              ? lang === "es"
+                ? "Tus prendas guardadas en un solo lugar."
+                : "Your saved pieces in one place."
+              : lang === "es"
+                ? "Piezas únicas seleccionadas a mano. Cuando se van, se van."
+                : "One-of-one pieces, hand-selected. When they're gone, they're gone."}
           </p>
         </header>
 
@@ -144,9 +168,13 @@ function ShopPage() {
         {visible.length === 0 ? (
           <div className="empty-state">
             <p>
-              {lang === "es"
-                ? "No encontramos prendas con esos filtros."
-                : "No pieces match those filters."}
+              {favoritesOnly && favoriteSlugs.length === 0
+                ? lang === "es"
+                  ? "Aún no tienes prendas favoritas."
+                  : "You haven't saved any favorites yet."
+                : lang === "es"
+                  ? "No encontramos prendas con esos filtros."
+                  : "No pieces match those filters."}
             </p>
             <Button
               variant="editorial"
@@ -155,6 +183,7 @@ function ShopPage() {
                 setQuery("");
                 setBrand("");
                 setCategory("all");
+                void navigate({ to: "/shop", search: {} });
               }}
               className="btn btn--outline"
             >

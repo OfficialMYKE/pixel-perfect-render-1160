@@ -13,10 +13,24 @@ export default function InventoryAccess() {
   async function social(provider: "google" | "lovable") {
     setBusy(true); setMessage("");
     try {
+      if (provider === "google") {
+        const { error } = await supabase.auth.signInWithOAuth({
+          provider: "google",
+          options: {
+            redirectTo: `${window.location.origin}/inventory`,
+            queryParams: { prompt: "select_account" },
+          },
+        });
+        if (error) setMessage(`No se pudo iniciar sesión con Google: ${error.message}`);
+        return;
+      }
+
       const result = await lovable.auth.signInWithOAuth(provider, { redirect_uri: `${window.location.origin}/inventory` });
-      if (result.error) setMessage("No se pudo iniciar sesión. Inténtalo de nuevo.");
+      if (result.error) setMessage(`No se pudo iniciar sesión: ${result.error.message}`);
       if (!result.redirected) await cache.invalidateQueries({ queryKey: ["inventory-session"] });
-    } catch { setMessage("No se pudo iniciar sesión. Inténtalo de nuevo."); }
+    } catch (error) {
+      setMessage(error instanceof Error ? `No se pudo iniciar sesión: ${error.message}` : "No se pudo iniciar sesión.");
+    }
     finally { setBusy(false); }
   }
   return <section className="inv-access">

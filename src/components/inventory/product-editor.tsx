@@ -9,6 +9,7 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@
 import { NAV_SUBS, CATEGORY_LABELS } from "@/lib/catalog";
 import { inventorySchema, imageFileError, IMAGE_BUCKET, MAX_IMAGES } from "@/lib/inventory";
 import { saveInventory } from "@/lib/inventory.functions";
+import { PUBLIC_CATALOG_QUERY_KEY } from "@/lib/catalog-data";
 
 type Row = Tables<"inventory_products">;
 type Photo = { key: string; src: string; file?: File; path?: string };
@@ -75,7 +76,7 @@ export default function ProductEditor({ row, onClose, onSaved }: { row: Row | nu
       }
       return "Prenda guardada correctamente.";
     },
-    onSuccess: async message => { await cache.invalidateQueries({ queryKey: ["inventory-products"] }); onSaved(message); },
+    onSuccess: async message => { await Promise.all([cache.invalidateQueries({ queryKey: ["inventory-products"] }), cache.invalidateQueries({ queryKey: PUBLIC_CATALOG_QUERY_KEY })]); onSaved(message); },
     onError: e => setError(e instanceof Error ? ("issues" in e ? "Comprueba el nombre, el tipo de prenda, el precio y las existencias." : e.message) : "No pudimos guardar la prenda."),
   });
   return <section className="inv-editor" aria-labelledby="inv-editor-title">

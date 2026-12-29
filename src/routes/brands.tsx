@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import SiteChrome from "@/components/ui/site-chrome";
-import { products } from "@/lib/products";
 import { brandCounts, brandFamily } from "@/lib/shop-filter";
+import { publicCatalogQueryOptions, useCatalog } from "@/lib/catalog-data";
 import { getCategoryLabel } from "@/lib/catalog";
 import { useLanguage } from "@/lib/i18n";
 
@@ -9,6 +9,7 @@ const DESC =
   "Browse every vintage brand in the Authentic Vintage Store archive, from Levi's and Carhartt to Schott NYC, grouped A–Z.";
 
 export const Route = createFileRoute("/brands")({
+  loader: ({ context }) => context.queryClient.query(publicCatalogQueryOptions()),
   head: () => ({
     meta: [
       { title: "Vintage Brands A–Z — Authentic Vintage Store" },
@@ -25,7 +26,8 @@ export const Route = createFileRoute("/brands")({
 function BrandsPage() {
   const { lang } = useLanguage();
   const es = lang === "es";
-  const all = brandCounts(products);
+  const catalog = useCatalog();
+  const all = brandCounts(catalog);
   const letters = [...new Set(all.map((b) => b.brand.charAt(0).toUpperCase()))];
   return (
     <SiteChrome>
@@ -55,7 +57,7 @@ function BrandsPage() {
                 .map(({ brand, count }) => {
                   const cats = [
                     ...new Set(
-                      products.filter((p) => brandFamily(p.brand) === brand).map((p) => p.category),
+                      catalog.filter((p) => brandFamily(p.brand) === brand).map((p) => p.category),
                     ),
                   ];
                   return (

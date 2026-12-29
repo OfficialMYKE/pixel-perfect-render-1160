@@ -1,7 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import MetroHero from "@/components/ui/scroll-locked-video-hero";
+import { publicCatalogQueryOptions } from "@/lib/catalog-data";
 
 export const Route = createFileRoute("/")({
+  loader: ({ context }) => context.queryClient.query(publicCatalogQueryOptions()),
   head: () => ({
     meta: [
       { title: "Authentic Vintage Store — New York Streetwear" },

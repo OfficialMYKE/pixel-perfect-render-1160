@@ -29,6 +29,7 @@ export interface Product {
   tags: Array<"new" | "sale">;
   price: number;
   compareAt?: number;
+  stock?: number;
   sizes: string[];
   condition: "Deadstock" | "Excellent" | "Very Good" | "Good";
   brand: string;
@@ -352,37 +353,52 @@ export const products: Product[] = [
   },
 ];
 
-export function getProduct(slug: string): Product | undefined {
-  return products.find((p) => p.slug === slug);
+/** Merges live inventory products (from Supabase) with the static archive.
+ * Inventory items come first so fresh stock leads the catalog; slugs that
+ * collide with the static archive (or with each other) get a numeric suffix. */
+export function mergeCatalog(liveProducts: Product[]): Product[] {
+  const used = new Set(products.map((p) => p.slug));
+  const merged = liveProducts.map((p) => {
+    let slug = p.slug;
+    let n = 2;
+    while (used.has(slug)) slug = `${p.slug}-${n++}`;
+    used.add(slug);
+    return slug === p.slug ? p : { ...p, slug };
+  });
+  return [...merged, ...products];
+}
+
+export function getProduct(slug: string, list: Product[] = products): Product | undefined {
+  return list.find((p) => p.slug === slug);
 }
 
 export function isValidCategory(value: string): value is Category {
   return (CATEGORIES as string[]).includes(value);
 }
 
-export function getByCategory(category: string): Product[] {
-  if (category === "nuevos") return products.filter((p) => p.tags.includes("new"));
-  if (category === "ofertas") return products.filter((p) => p.tags.includes("sale"));
+export function getByCategory(category: string, list: Product[] = products): Product[] {
+  if (category === "nuevos") return list.filter((p) => p.tags.includes("new"));
+  if (category === "ofertas") return list.filter((p) => p.tags.includes("sale"));
   if (!isValidCategory(category)) return [];
-  return products.filter((p) => p.category === category);
+  return list.filter((p) => p.category === category);
 }
 
 const SUB_ALIASES: Record<string, string> = {
   "levis-archivo": "levis-archive",
 };
 
-export function getBySub(category: string, sub: string): Product[] {
+export function getBySub(category: string, sub: string, list: Product[] = products): Product[] {
   const key = SUB_ALIASES[sub] ?? sub;
-  const inCategory = getByCategory(category);
+  const inCategory = getByCategory(category, list);
   const direct = inCategory.filter((p) => p.sub === key);
   if (direct.length > 0) return direct;
   const brandLocal = inCategory.filter((p) => slugify(p.brand) === key);
   if (brandLocal.length > 0) return brandLocal;
-  return products.filter((p) => slugify(p.brand) === key);
+  return list.filter((p) => slugify(p.brand) === key);
 }
 
-export function getSubsForCategory(category: string): string[] {
-  const withProducts = new Set(getByCategory(category).map((p) => p.sub));
+export function getSubsForCategory(category: string, list: Product[] = products): string[] {
+  const withProducts = new Set(getByCategory(category, list).map((p) => p.sub));
   const groups = NAV_SUBS[category];
   const ordered: string[] = [];
   if (groups) {
@@ -398,12 +414,12 @@ export function getSubsForCategory(category: string): string[] {
   return ordered;
 }
 
-export function getFeatured(limit = 8): Product[] {
-  return products.filter((p) => p.tags.includes("new")).slice(0, limit);
+export function getFeatured(limit = 8, list: Product[] = products): Product[] {
+  return list.filter((p) => p.tags.includes("new")).slice(0, limit);
 }
 
-export function getRelated(product: Product, limit = 4): Product[] {
-  const candidates = products.filter((p) => p.slug !== product.slug);
+export function getRelated(product: Product, limit = 4, list: Product[] = products): Product[] {
+  const candidates = list.filter((p) => p.slug !== product.slug);
   const sameSub = candidates.filter(
     (p) => p.category === product.category && p.sub === product.sub,
   );
@@ -414,10 +430,10 @@ export function getRelated(product: Product, limit = 4): Product[] {
   return [...sameSub, ...sameCategory, ...others].slice(0, limit);
 }
 
-export function searchProducts(query: string): Product[] {
+export function searchProducts(query: string, list: Product[] = products): Product[] {
   const q = query.trim().toLowerCase();
   if (!q) return [];
-  return products.filter((p) => {
+  return list.filter((p) => {
     const haystack = [p.name.en, p.name.es, p.brand, p.sub, p.category].join(" ").toLowerCase();
     return haystack.includes(q);
   });

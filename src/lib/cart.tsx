@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { products, type Product } from "@/lib/products";
+import { publicCatalogQueryOptions } from "@/lib/catalog-data";
 
 export interface CartLine {
   slug: string;
@@ -28,12 +30,14 @@ function readStored(): CartLine[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
+    // Shape-only check: slugs are validated once the live catalog loads, so
+    // inventory-backed cart lines survive a reload before the fetch resolves.
     return parsed.filter(
       (l): l is CartLine =>
         typeof l?.slug === "string" &&
         typeof l?.size === "string" &&
         typeof l?.qty === "number" &&
-        products.some((p) => p.slug === l.slug),
+        l.qty > 0,
     );
   } catch {
     return [];
@@ -42,6 +46,7 @@ function readStored(): CartLine[] {
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [lines, setLines] = useState<CartLine[]>([]);
+  const { data: catalog } = useQuery(publicCatalogQueryOptions());
 
   useEffect(() => {
     setLines(readStored());
@@ -88,21 +93,25 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const clear = useCallback(() => setLines([]), []);
 
   const value = useMemo<CartContextValue>(() => {
-    const detailedLines = lines
+    const list = catalog ?? products;
+    // Once the catalog is loaded, drop lines whose product no longer exists
+    // (deleted inventory or stale storage). While pending, keep everything.
+    const resolvable = catalog ? lines.filter((l) => catalog.some((p) => p.slug === l.slug)) : lines;
+    const detailedLines = resolvable
       .map((line) => {
-        const product = products.find((p) => p.slug === line.slug);
+        const product = list.find((p) => p.slug === line.slug);
         return product ? { line, product } : null;
       })
       .filter((x): x is { line: CartLine; product: Product } => x !== null);
 
-    const count = lines.reduce((sum, l) => sum + l.qty, 0);
+    const count = resolvable.reduce((sum, l) => sum + l.qty, 0);
     const subtotal = detailedLines.reduce(
       (sum, { line, product }) => sum + product.price * line.qty,
       0,
     );
 
     return { lines, count, subtotal, add, setQty, remove, clear, detailedLines };
-  }, [lines, add, setQty, remove, clear]);
+  }, [lines, catalog, add, setQty, remove, clear]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

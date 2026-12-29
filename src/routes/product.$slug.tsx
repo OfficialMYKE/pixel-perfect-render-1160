@@ -3,17 +3,22 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import SiteChrome from "@/components/ui/site-chrome";
 import ProductCard from "@/components/ui/product-card";
-import { getProduct, getRelated } from "@/lib/products";
+import { getRelated, type Product } from "@/lib/products";
+import { publicCatalogQueryOptions, useCatalog } from "@/lib/catalog-data";
 import { getCategoryLabel, getSubLabel } from "@/lib/catalog";
 import { useCart } from "@/lib/cart";
 import { useLanguage } from "@/lib/i18n";
+import { ShoppingCart } from "lucide-react";
 
 export const Route = createFileRoute("/product/$slug")({
-  beforeLoad: ({ params }) => {
-    if (!getProduct(params.slug)) throw notFound();
+  loader: async ({ context, params }) => {
+    const catalog = await context.queryClient.query(publicCatalogQueryOptions());
+    const product = catalog.find((p) => p.slug === params.slug);
+    if (!product) throw notFound();
+    return { product };
   },
-  head: ({ params }) => {
-    const product = getProduct(params.slug);
+  head: ({ loaderData }) => {
+    const product = loaderData?.product;
     return {
       meta: [
         {
@@ -43,10 +48,11 @@ export const Route = createFileRoute("/product/$slug")({
 });
 
 function ProductPage() {
-  const { slug } = Route.useParams();
+  const { product: productFromLoader } = Route.useLoaderData();
+  const product: Product = productFromLoader;
+  const catalog = useCatalog();
   const { lang } = useLanguage();
   const { add } = useCart();
-  const product = getProduct(slug);
   const addedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const [imageIdx, setImageIdx] = useState(0);
@@ -60,12 +66,12 @@ function ProductPage() {
     setAdded(false);
     setError(false);
     return () => clearTimeout(addedTimer.current);
-  }, [slug]);
-  if (!product) throw notFound();
-  const related = getRelated(product, 4);
+  }, [product.slug]);
+  const related = getRelated(product, 4, catalog);
   const needsSize = product.sizes.length > 1;
 
   const handleAdd = () => {
+    if (product.stock === 0) return;
     if (needsSize && !size) {
       setError(true);
       return;
@@ -141,23 +147,11 @@ function ProductPage() {
               {product.compareAt && <s>${product.compareAt}</s>}
             </p>
 
-            <dl className="pdp__meta">
-              <div>
-                <dt>{lang === "es" ? "Condición" : "Condition"}</dt>
-                <dd>{product.condition}</dd>
-              </div>
-              <div>
-                <dt>{lang === "es" ? "Categoría" : "Category"}</dt>
-                <dd>{getCategoryLabel(product.category, lang)}</dd>
-              </div>
-            </dl>
-
-            <p className="pdp__desc">{product.description[lang]}</p>
-
             <div className="pdp__sizes">
               <p className="pdp__sizes-label" id="size-label">
                 {lang === "es" ? "Talla" : "Size"}
-                {needsSize && <span aria-hidden="true"> *</span>}
+                {size && `: ${size}`}
+                {needsSize && !size && <span aria-hidden="true"> *</span>}
               </p>
               <div className="pdp__size-list" role="group" aria-labelledby="size-label">
                 {product.sizes.map((s) => (
@@ -183,20 +177,58 @@ function ProductPage() {
               )}
             </div>
 
+            {typeof product.stock === "number" && (
+              <p
+                className={`pdp__stock ${product.stock > 0 && product.stock <= 3 ? "pdp__stock--low" : ""}`}
+                role="status"
+              >
+                {product.stock === 0
+                  ? lang === "es"
+                    ? "Agotado"
+                    : "Sold out"
+                  : product.stock <= 3
+                    ? lang === "es"
+                      ? `Solo quedan ${product.stock}`
+                      : `Only ${product.stock} left`
+                    : lang === "es"
+                      ? `${product.stock} disponibles`
+                      : `${product.stock} in stock`}
+              </p>
+            )}
+
             <Button
               variant="editorial"
               size="editorial"
               className="btn btn--primary pdp__add"
               onClick={handleAdd}
+              disabled={product.stock === 0}
             >
-              {added
+              {product.stock === 0
                 ? lang === "es"
-                  ? "Añadido ✓"
-                  : "Added ✓"
-                : lang === "es"
-                  ? "Añadir al carrito"
-                  : "Add to cart"}
+                  ? "Agotado"
+                  : "Sold out"
+                : added
+                  ? lang === "es"
+                    ? "Añadido ✓"
+                    : "Added ✓"
+                  : lang === "es"
+                    ? "Añadir al carrito"
+                    : "Add to cart"}
+              {product.stock !== 0 && <ShoppingCart size={18} aria-hidden="true" />}
             </Button>
+
+            <dl className="pdp__meta">
+              <div>
+                <dt>{lang === "es" ? "Condición" : "Condition"}</dt>
+                <dd>{product.condition}</dd>
+              </div>
+              <div>
+                <dt>{lang === "es" ? "Categoría" : "Category"}</dt>
+                <dd>{getCategoryLabel(product.category, lang)}</dd>
+              </div>
+            </dl>
+
+            <p className="pdp__desc">{product.description[lang]}</p>
 
             <ul className="pdp__notes">
               <li>

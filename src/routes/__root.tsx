@@ -14,6 +14,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { LanguageProvider } from "../lib/i18n";
 import { CartProvider } from "../lib/cart";
+import { FavoritesProvider } from "../lib/favorites";
 import CookieBanner from "../components/ui/cookie-banner";
 
 function NotFoundComponent() {
@@ -112,7 +113,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           "One-of-one vintage streetwear curated in New York. Authentic pieces, restored and ready.",
       },
       { name: "author", content: "Authentic Vintage Store" },
-      { property: "og:title", content: "Authentic Vintage Store — Authentic Vintage Store | New York Streetwear" },
+      {
+        property: "og:title",
+        content: "Authentic Vintage Store — Authentic Vintage Store | New York Streetwear",
+      },
       {
         property: "og:description",
         content:
@@ -157,9 +161,11 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <LanguageProvider>
         <CartProvider>
-          {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-          <Outlet />
-          <CookieBanner />
+          <FavoritesProvider>
+            {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+            <Outlet />
+            <CookieBanner />
+          </FavoritesProvider>
         </CartProvider>
       </LanguageProvider>
     </QueryClientProvider>

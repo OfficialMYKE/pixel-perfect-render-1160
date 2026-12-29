@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from "@/components/ui/alert-dialog";
 import { listInventory, inventoryAccess, deleteInventory } from "@/lib/inventory.functions";
 import { IMAGE_BUCKET } from "@/lib/inventory";
+import { PUBLIC_CATALOG_QUERY_KEY } from "@/lib/catalog-data";
 import { getCategoryLabel, getSubLabel } from "@/lib/catalog";
 import InventoryAccess from "./inventory-access";
 import ProductEditor from "./product-editor";
@@ -44,10 +45,10 @@ function InventoryManager() {
     await remove({ data: { id: row.id, updatedAt: row.updated_at } });
     if (row.images.length) { const { error } = await supabase.storage.from(IMAGE_BUCKET).remove(row.images); if (error) return "Prenda eliminada. Algunas fotos no pudieron borrarse del almacenamiento."; }
     return "Prenda eliminada correctamente.";
-  }, onSuccess: async msg => { setDeleting(null); setMessage(msg); await cache.invalidateQueries({ queryKey: ["inventory-products"] }); if (page > 0 && query.data?.rows.length === 1) await navigate({ to: ".", search: { ...(q ? { q } : {}), page: page - 1 } }); } });
+  }, onSuccess: async msg => { setDeleting(null); setMessage(msg); await Promise.all([cache.invalidateQueries({ queryKey: ["inventory-products"] }), cache.invalidateQueries({ queryKey: PUBLIC_CATALOG_QUERY_KEY })]); if (page > 0 && query.data?.rows.length === 1) await navigate({ to: ".", search: { ...(q ? { q } : {}), page: page - 1 } }); } });
   return <>
     <div className="inv-toolbar"><form key={q} onSubmit={e => { e.preventDefault(); const value = String(new FormData(e.currentTarget).get("q")).trim(); navigate({ to: ".", search: value ? { q: value } : {} }); }}><Search size={18}/><input name="q" aria-label="Buscar prendas por nombre" defaultValue={q} placeholder="Buscar prendas por nombre…" maxLength={160}/><Button variant="editorial" type="submit">Buscar</Button></form><Button variant="editorial" className="inv-primary" onClick={() => { setEditor(null); setMessage(""); }} disabled={editor !== undefined}><Plus size={18}/>Nueva prenda</Button></div>
-    <p className="inv-note">Inventario privado independiente: los cambios aquí todavía no modifican el catálogo público.</p>
+    <p className="inv-note">Inventario conectado al catálogo público: al guardar aquí, la prenda aparece en la tienda y la página principal en unos minutos.</p>
     {message && <p className="inv-notice" role="status">{message}</p>}
     {editor !== undefined && <ProductEditor key={editor?.id ?? "new"} row={editor} onClose={() => setEditor(undefined)} onSaved={msg => { setEditor(undefined); setMessage(msg); }}/>}
     <div className="inv-list-heading"><h2>PRENDAS DEL ARCHIVO</h2><span>{query.data?.count ?? "—"} resultados</span></div>

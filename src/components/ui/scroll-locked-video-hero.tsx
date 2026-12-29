@@ -16,6 +16,7 @@ import Footer from "@/components/ui/footer";
 import ProductCard from "@/components/ui/product-card";
 import { useLanguage } from "@/lib/i18n";
 import { getFeatured } from "@/lib/products";
+import { useCatalog } from "@/lib/catalog-data";
 import HelixRibbonHero from "@/components/ui/helix-ribbon-hero";
 import modelBomber from "@/assets/models/model-bomber.jpg";
 import modelVarsity from "@/assets/models/model-varsity.jpg";
@@ -63,6 +64,7 @@ const TRUST_ITEMS = [
 
 export default function MetroHero({ className }: MetroHeroProps) {
   const { t, lang } = useLanguage();
+  const catalog = useCatalog();
   const headerRef = useRef<HTMLElement>(null);
 
   // Expose the always-visible header height so the hero fills only the space below it.
@@ -85,7 +87,7 @@ export default function MetroHero({ className }: MetroHeroProps) {
       document.documentElement.style.removeProperty("--home-viewport-h");
     };
   }, []);
-  const featured = getFeatured(8);
+  const featured = getFeatured(8, catalog);
 
   const newArrivalsRef = useRef<HTMLDivElement>(null);
   const scrollNewArrivals = (direction: -1 | 1) => {
