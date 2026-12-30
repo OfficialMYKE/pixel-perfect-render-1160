@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Plus, Search, Package, Pencil, Trash2, ArrowLeft, LogOut } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { signOutFirebase } from "@/lib/firebase-auth-client";
 import type { Tables } from "@/integrations/supabase/types";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from "@/components/ui/alert-dialog";
@@ -24,7 +25,7 @@ function InventorySession() {
   const check = useServerFn(inventoryAccess);
   const session = useQuery({ queryKey: ["inventory-session"], queryFn: async () => { const { data, error } = await supabase.auth.getUser(); if (error && error.name !== "AuthSessionMissingError") throw new Error("No pudimos comprobar la sesión."); return data.user; }, retry: false });
   const access = useQuery({ queryKey: ["inventory-access", session.data?.id], queryFn: () => check(), enabled: Boolean(session.data), retry: false });
-  const logout = useMutation({ mutationFn: async () => { await cache.cancelQueries(); cache.clear(); const { error } = await supabase.auth.signOut(); if (error) throw new Error("No pudimos cerrar la sesión."); await cache.invalidateQueries({ queryKey: ["inventory-session"] }); } });
+  const logout = useMutation({ mutationFn: async () => { await cache.cancelQueries(); cache.clear(); const [{ error }] = await Promise.all([supabase.auth.signOut(), signOutFirebase()]); if (error) throw new Error("No pudimos cerrar la sesión."); await cache.invalidateQueries({ queryKey: ["inventory-session"] }); } });
   if (session.isPending) return <p role="status">Comprobando acceso…</p>;
   if (session.error) return <div className="inv-empty"><p role="alert">{session.error.message}</p><Button variant="editorial" onClick={() => session.refetch()}>Reintentar</Button></div>;
   if (!session.data) return <InventoryAccess/>;

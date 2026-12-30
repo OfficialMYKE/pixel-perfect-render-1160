@@ -12,9 +12,25 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 // Vite only exposes VITE_* variables to the app; server functions also read
 // Supabase credentials from process.env, so load them for local dev too.
-const fileEnv = loadEnv(process.env["NODE_ENV"] === "production" ? "production" : "development", process.cwd(), "");
-for (const key of ["SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_SECRET_KEY"]) {
+const fileEnv = loadEnv(
+  process.env["NODE_ENV"] === "production" ? "production" : "development",
+  process.cwd(),
+  "",
+);
+for (const key of [
+  "SUPABASE_URL",
+  "SUPABASE_PUBLISHABLE_KEY",
+  "SUPABASE_ANON_KEY",
+  "SUPABASE_SERVICE_ROLE_KEY",
+  "SUPABASE_SECRET_KEY",
+]) {
   if (!process.env[key] && fileEnv[key]) process.env[key] = fileEnv[key];
+}
+
+// El servidor verifica los ID tokens de Firebase con el project id.
+if (!process.env["FIREBASE_PROJECT_ID"]) {
+  const projectId = fileEnv["FIREBASE_PROJECT_ID"] || fileEnv["VITE_FIREBASE_PROJECT_ID"];
+  if (projectId) process.env["FIREBASE_PROJECT_ID"] = projectId;
 }
 
 export default defineConfig({

@@ -14,6 +14,37 @@ export type Database = {
   }
   public: {
     Tables: {
+      account_identities: {
+        Row: {
+          created_at: string
+          email: string
+          email_verified: boolean
+          firebase_uid: string
+          last_login_at: string
+          provider: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email: string
+          email_verified?: boolean
+          firebase_uid: string
+          last_login_at?: string
+          provider?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          email_verified?: boolean
+          firebase_uid?: string
+          last_login_at?: string
+          provider?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       favorites: {
         Row: {
           created_at: string
@@ -108,6 +139,12 @@ export type Database = {
           p_email: string
         }
         Returns: boolean
+      }
+      account_user_id_by_email: {
+        Args: {
+          p_email: string
+        }
+        Returns: string
       }
       has_role: {
         Args: {

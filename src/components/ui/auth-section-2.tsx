@@ -8,6 +8,16 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { authRedirectUrl, consumeNextPath, rememberNextPath } from "@/lib/auth-redirect";
 import { useAuthProviders, type SocialProvider } from "@/lib/auth-providers";
+import {
+  completeFirebaseGoogleRedirect,
+  isFirebaseAuthEnabled,
+  sendFirebasePasswordReset,
+  signInWithFirebaseGoogle,
+  signInWithFirebasePassword,
+  signUpWithFirebasePassword,
+  type FirebaseAuthOutcome,
+} from "@/lib/firebase-auth-client";
+import { exchangeFirebaseSession } from "@/lib/firebase-auth.functions";
 import type { AuthError } from "@supabase/supabase-js";
 import LegalPages from "@/components/ui/legal-pages";
 import vintageStore from "@/assets/vintage-store.jpg";
@@ -110,6 +120,12 @@ const authCopy = {
     oauthFailed: "No pudimos conectar con ese proveedor. Inténtalo de nuevo.",
     unexpected: "Algo salió mal. Inténtalo de nuevo.",
     github: "Continuar con GitHub",
+    verifyEmail:
+      "Te enviamos un correo de verificación. Ábrelo y vuelve a iniciar sesión para confirmar tu cuenta.",
+    differentMethod: "Ese correo ya usa otro método de acceso. Entra con Google.",
+    googleBlocked:
+      "Tu navegador bloqueó la ventana de Google. Permite las ventanas emergentes e inténtalo de nuevo.",
+    googleClosed: "Se cerró la ventana de Google antes de terminar. Inténtalo de nuevo.",
   },
   en: {
     or: "or",
@@ -159,6 +175,11 @@ const authCopy = {
     oauthFailed: "We couldn't connect to that provider. Please try again.",
     unexpected: "Something went wrong. Please try again.",
     github: "Continue with GitHub",
+    verifyEmail:
+      "We sent you a verification email. Open it and sign in again to confirm your account.",
+    differentMethod: "That email already uses another sign-in method. Continue with Google.",
+    googleBlocked: "Your browser blocked the Google window. Allow pop-ups and try again.",
+    googleClosed: "The Google window closed before finishing. Please try again.",
   },
 } as const;
 
@@ -189,12 +210,43 @@ function signInWithProvider(provider: SocialProvider) {
   });
 }
 
+type AuthCopy = (typeof authCopy)[keyof typeof authCopy];
+
+function firebaseMessage(outcome: FirebaseAuthOutcome, copy: AuthCopy): string {
+  switch (outcome.status) {
+    case "verify_email":
+      return copy.verifyEmail;
+    case "invalid_credentials":
+      return copy.invalidCredentials;
+    case "invalid_email":
+      return copy.invalidEmail;
+    case "email_in_use":
+      return copy.emailTaken;
+    case "weak_password":
+      return copy.passwordShort;
+    case "too_many_requests":
+      return copy.rateLimited;
+    case "different_method":
+      return copy.differentMethod;
+    case "popup_blocked":
+      return copy.googleBlocked;
+    case "popup_closed":
+      return copy.googleClosed;
+    case "unexpected":
+      return copy.unexpected;
+    default:
+      return copy.loginFailed;
+  }
+}
+
 export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "signup" }) {
   const { t, lang } = useLanguage();
   const copy = authCopy[lang];
   const { user, loading: authLoading, signOut } = useAuth();
   const { data: providers } = useAuthProviders();
   const register = useServerFn(registerAccount);
+  const exchange = useServerFn(exchangeFirebaseSession);
+  const firebase = isFirebaseAuthEnabled();
   const passwordId = useId();
   const termsId = useId();
   const [activeIndex, setActiveIndex] = useState(0);
@@ -210,9 +262,9 @@ export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "
   const signedIn = !authLoading && Boolean(user);
   const busy = busyAction !== null;
 
-  const enabledProviders: SocialProvider[] = (["google", "apple", "github"] as const).filter(
-    (provider) => Boolean(providers?.[provider]),
-  );
+  const enabledProviders: SocialProvider[] = firebase
+    ? ["google"]
+    : (["google", "apple", "github"] as const).filter((provider) => Boolean(providers?.[provider]));
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -225,11 +277,11 @@ export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "
   // La vista previa embebida abre esta página en una pestaña propia con ?oauth=;
   // aquí ya es una ventana de nivel superior y el proveedor puede redirigir.
   useEffect(() => {
-    if (!providers || oauthStartedRef.current) return;
+    if (oauthStartedRef.current) return;
     const params = new URLSearchParams(window.location.search);
     const requested = params.get("oauth");
     if (requested !== "google" && requested !== "apple" && requested !== "github") return;
-    if (!providers[requested]) return;
+    if (firebase ? requested !== "google" : !providers?.[requested]) return;
     oauthStartedRef.current = true;
     params.delete("oauth");
     const query = params.toString();
@@ -240,6 +292,23 @@ export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "
     );
     setBusyAction("oauth");
     setStatus(null);
+    if (firebase) {
+      void signInWithFirebaseGoogle(exchange)
+        .then((outcome) => {
+          if (outcome.status === "ok") {
+            window.location.replace(consumeNextPath());
+            return;
+          }
+          if (outcome.status === "redirecting") return;
+          setStatus({ tone: "error", message: firebaseMessage(outcome, copy) });
+          setBusyAction(null);
+        })
+        .catch(() => {
+          setStatus({ tone: "error", message: copy.oauthFailed });
+          setBusyAction(null);
+        });
+      return;
+    }
     signInWithProvider(requested)
       .then(({ error }) => {
         if (error) {
@@ -251,7 +320,28 @@ export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "
         setStatus({ tone: "error", message: copy.oauthFailed });
         setBusyAction(null);
       });
-  }, [providers, copy]);
+  }, [providers, copy, exchange, firebase]);
+
+  // Si Firebase vuelve por redirección (ventana bloqueó la emergente), completa el canje.
+  const exchangeRef = useRef(exchange);
+  exchangeRef.current = exchange;
+  const redirectCheckedRef = useRef(false);
+  useEffect(() => {
+    if (!firebase || redirectCheckedRef.current) return;
+    redirectCheckedRef.current = true;
+    let active = true;
+    void completeFirebaseGoogleRedirect(exchangeRef.current).then((outcome) => {
+      if (!active || !outcome) return;
+      if (outcome.status === "ok") {
+        window.location.replace(consumeNextPath());
+        return;
+      }
+      setStatus({ tone: "error", message: firebaseMessage(outcome, copy) });
+    });
+    return () => {
+      active = false;
+    };
+  }, [firebase, copy]);
 
   const openLegal = (id: string) => {
     document.getElementById(`legal-${id}`)?.click();
@@ -268,6 +358,23 @@ export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "
           ? { tone: "info", message: copy.oauthNewTab }
           : { tone: "error", message: copy.oauthBlocked },
       );
+      return;
+    }
+    if (firebase) {
+      setBusyAction("oauth");
+      setStatus(null);
+      try {
+        const outcome = await signInWithFirebaseGoogle(exchange);
+        if (outcome.status === "ok") {
+          window.location.replace(consumeNextPath());
+          return;
+        }
+        if (outcome.status === "redirecting") return;
+        setStatus({ tone: "error", message: firebaseMessage(outcome, copy) });
+      } catch {
+        setStatus({ tone: "error", message: copy.oauthFailed });
+      }
+      setBusyAction(null);
       return;
     }
     setBusyAction("oauth");
@@ -291,6 +398,23 @@ export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "
       .toLowerCase();
     if (!email) {
       setStatus({ tone: "error", message: copy.emailRequired });
+      return;
+    }
+    if (firebase) {
+      setBusyAction("forgot");
+      setStatus(null);
+      try {
+        const outcome = await sendFirebasePasswordReset(email);
+        setStatus(
+          outcome.status === "ok"
+            ? { tone: "success", message: copy.forgotSent }
+            : { tone: "error", message: firebaseMessage(outcome, copy) },
+        );
+      } catch {
+        setStatus({ tone: "error", message: copy.unexpected });
+      } finally {
+        setBusyAction(null);
+      }
       return;
     }
     setBusyAction("forgot");
@@ -336,7 +460,7 @@ export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "
       return;
     }
 
-    if (intent === "magic") {
+    if (intent === "magic" && !firebase) {
       setBusyAction("magic");
       setStatus(null);
       try {
@@ -385,36 +509,53 @@ export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "
       setBusyAction("password");
       setStatus(null);
       try {
-        const result = await register({
-          data: {
+        if (firebase) {
+          const outcome = await signUpWithFirebasePassword(exchange, {
             email,
             password,
             firstName: String(data.get("firstName") ?? "").trim(),
             lastName: String(data.get("lastName") ?? "").trim(),
-          },
-        });
-        if (result.status === "created") {
-          const { error } = await supabase.auth.signInWithPassword({ email, password });
-          if (error) {
-            const detail = errorDetail(error);
-            setStatus({
-              tone: "error",
-              message: rateLimitMessage(error, detail, copy) ?? copy.signupSessionFailed,
-            });
-          } else {
+          });
+          if (outcome.status === "ok") {
             window.location.replace(consumeNextPath());
             return;
           }
-        } else if (result.status === "exists") {
-          setStatus({ tone: "error", message: copy.emailTaken });
-        } else if (result.status === "weak_password") {
-          setStatus({ tone: "error", message: copy.passwordShort });
-        } else if (result.status === "invalid") {
-          setStatus({ tone: "error", message: copy.invalidEmail });
-        } else if (result.status === "rate_limited") {
-          setStatus({ tone: "error", message: copy.rateLimited });
+          setStatus({
+            tone: outcome.status === "verify_email" ? "info" : "error",
+            message: firebaseMessage(outcome, copy),
+          });
         } else {
-          setStatus({ tone: "error", message: copy.signupFailed });
+          const result = await register({
+            data: {
+              email,
+              password,
+              firstName: String(data.get("firstName") ?? "").trim(),
+              lastName: String(data.get("lastName") ?? "").trim(),
+            },
+          });
+          if (result.status === "created") {
+            const { error } = await supabase.auth.signInWithPassword({ email, password });
+            if (error) {
+              const detail = errorDetail(error);
+              setStatus({
+                tone: "error",
+                message: rateLimitMessage(error, detail, copy) ?? copy.signupSessionFailed,
+              });
+            } else {
+              window.location.replace(consumeNextPath());
+              return;
+            }
+          } else if (result.status === "exists") {
+            setStatus({ tone: "error", message: copy.emailTaken });
+          } else if (result.status === "weak_password") {
+            setStatus({ tone: "error", message: copy.passwordShort });
+          } else if (result.status === "invalid") {
+            setStatus({ tone: "error", message: copy.invalidEmail });
+          } else if (result.status === "rate_limited") {
+            setStatus({ tone: "error", message: copy.rateLimited });
+          } else {
+            setStatus({ tone: "error", message: copy.signupFailed });
+          }
         }
       } catch {
         setStatus({ tone: "error", message: copy.unexpected });
@@ -427,24 +568,36 @@ export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "
     setBusyAction("password");
     setStatus(null);
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) {
-        const detail = errorDetail(error);
+      if (firebase) {
+        const outcome = await signInWithFirebasePassword(exchange, email, password);
+        if (outcome.status === "ok") {
+          window.location.replace(consumeNextPath());
+          return;
+        }
         setStatus({
-          tone: "error",
-          message:
-            rateLimitMessage(error, detail, copy) ??
-            (detail.includes("not confirmed") || detail.includes("not_confirmed")
-              ? copy.emailUnconfirmed
-              : detail.includes("invalid") && detail.includes("email")
-                ? copy.invalidEmail
-                : detail.includes("credentials")
-                  ? copy.invalidCredentials
-                  : copy.loginFailed),
+          tone: outcome.status === "verify_email" ? "info" : "error",
+          message: firebaseMessage(outcome, copy),
         });
       } else {
-        window.location.replace(consumeNextPath());
-        return;
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) {
+          const detail = errorDetail(error);
+          setStatus({
+            tone: "error",
+            message:
+              rateLimitMessage(error, detail, copy) ??
+              (detail.includes("not confirmed") || detail.includes("not_confirmed")
+                ? copy.emailUnconfirmed
+                : detail.includes("invalid") && detail.includes("email")
+                  ? copy.invalidEmail
+                  : detail.includes("credentials")
+                    ? copy.invalidCredentials
+                    : copy.loginFailed),
+          });
+        } else {
+          window.location.replace(consumeNextPath());
+          return;
+        }
       }
     } catch {
       setStatus({ tone: "error", message: copy.unexpected });
@@ -877,25 +1030,29 @@ export default function AuthSectionTwo({ mode = "signup" }: { mode?: "login" | "
                       : t.login.cta}
                 </Button>
 
-                <Button
-                  variant="editorial"
-                  size="editorial"
-                  type="submit"
-                  name="intent"
-                  value="magic"
-                  formNoValidate
-                  disabled={busy}
-                  className="auth-live__magic"
-                  style={{ color: "var(--vintage-paper)" }}
-                >
-                  {busyAction === "magic" ? copy.magicBusy : copy.magic}
-                </Button>
-                <p
-                  className="text-center text-[11px] leading-relaxed"
-                  style={{ color: "var(--vintage-fog)" }}
-                >
-                  {copy.magicHint}
-                </p>
+                {!firebase && (
+                  <>
+                    <Button
+                      variant="editorial"
+                      size="editorial"
+                      type="submit"
+                      name="intent"
+                      value="magic"
+                      formNoValidate
+                      disabled={busy}
+                      className="auth-live__magic"
+                      style={{ color: "var(--vintage-paper)" }}
+                    >
+                      {busyAction === "magic" ? copy.magicBusy : copy.magic}
+                    </Button>
+                    <p
+                      className="text-center text-[11px] leading-relaxed"
+                      style={{ color: "var(--vintage-fog)" }}
+                    >
+                      {copy.magicHint}
+                    </p>
+                  </>
+                )}
               </form>
 
               {status && (

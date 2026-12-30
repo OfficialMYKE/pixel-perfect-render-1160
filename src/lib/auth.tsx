@@ -1,6 +1,18 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { useServerFn } from "@tanstack/react-start";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { restoreFirebaseSession, signOutFirebase } from "@/lib/firebase-auth-client";
+import { exchangeFirebaseSession } from "@/lib/firebase-auth.functions";
 
 interface AuthContextValue {
   user: User | null;
@@ -19,20 +31,36 @@ const AuthContext = createContext<AuthContextValue>({
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const exchange = useServerFn(exchangeFirebaseSession);
+  const exchangeRef = useRef(exchange);
+  exchangeRef.current = exchange;
 
   useEffect(() => {
     let active = true;
 
-    void supabase.auth
-      .getSession()
-      .then(({ data }) => {
-        if (!active) return;
-        setSession(data.session);
-        setLoading(false);
-      })
-      .catch(() => {
-        if (active) setLoading(false);
-      });
+    const settle = (next: Session | null) => {
+      if (!active) return;
+      setSession(next);
+      setLoading(false);
+    };
+
+    void (async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        if (data.session) {
+          settle(data.session);
+          return;
+        }
+        if (await restoreFirebaseSession(exchangeRef.current)) {
+          const restored = await supabase.auth.getSession();
+          settle(restored.data.session);
+          return;
+        }
+        settle(null);
+      } catch {
+        settle(null);
+      }
+    })();
 
     const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       if (!active) return;
@@ -47,7 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
-    await supabase.auth.signOut();
+    await Promise.allSettled([supabase.auth.signOut(), signOutFirebase()]);
   }, []);
 
   const value = useMemo<AuthContextValue>(
